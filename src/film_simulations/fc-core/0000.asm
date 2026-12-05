@@ -12,7 +12,7 @@ ldrb r3, [r0, #0x5a]
             ldrb r3, [r0, #0x142]
             cmp r3, #0
             bne previous
-        
+
             mov r0, #4
             bx lr
         previous:
