@@ -1,94 +1,75 @@
-# gfx100s-fireware
+# GFX100S：新增胶片模拟与眼睛搜索优化
 
-为 **FUJIFILM GFX100S、原厂固件2.13** 提供可选的SD／RAM功能扩展、配对启动文件和独立构建工具。
+给初代 **FUJIFILM GFX100S（原厂固件 2.13）** 增加 REALA ACE、FORTE CHROME，并改善原厂眼睛搜索。从 SD 卡启动后即可使用。
 
-首版 `0.1.0-preview` 保留两套已验收版本：
+**[下载完整版 SD 固件 · 0.1.1-preview](https://github.com/xlxsui/gfx100s-fireware/raw/refs/tags/v0.1.1-preview/firmware/gfx100s-2.13-full-0.1.1-preview.zip)**
 
-| 配置 | 功能 | 对应研究版本 |
-| --- | --- | --- |
-| **`ra-fc`** | REALA ACE、FORTE CHROME、原厂人脸／人眼与镜头对焦、Fast快速加载、紧凑映像 | RA＋FC v3，`9a2aa75a` |
-| `ra-fc-eye` | 上述功能＋36窗缺眼补搜、快速局部重采样、区域排序、原厂AF日志 | 眼搜索优化v1，`3229488e` |
+只提供这一套完整版，包含 RA、FC、眼睛搜索优化、快速启动和诊断日志。
 
-下载：**[RA＋FC](https://github.com/xlxsui/gfx100s-fireware/raw/refs/tags/v0.1.0-preview/firmware/gfx100s-2.13-ra-fc-0.1.0-preview.zip)** · **[RA＋FC＋眼搜索优化](https://github.com/xlxsui/gfx100s-fireware/raw/refs/tags/v0.1.0-preview/firmware/gfx100s-2.13-ra-fc-eye-0.1.0-preview.zip)**。两份ZIP随Git版本标签保存，解压后双文件在根目录。
+## 装上后有什么变化？
 
-还可构建 `stock` 和 `ra`。功能组合位于 [configs/profiles.json](configs/profiles.json)。
+| 功能 | 使用时的变化 |
+| --- | --- |
+| **REALA ACE（RA）** | 在胶片模拟菜单里直接选择；接入菜单／Q 图标、说明、肩屏、取景及回放等显示入口 |
+| **FORTE CHROME（FC）** | 新增另一种胶片风格，接入拍摄成像、菜单／Q、肩屏、取景与回放；成像使用本项目拟合的曲线、矩阵和 LUT |
+| **更容易找回缺失的眼睛** | 调整脸内搜索范围，一只眼没有找到时追加局部搜索；固定样本中找到的眼点由 288 个增加到 313 个 |
+| **减少眼搜索计算量** | 复用旋转和坐标计算，零滚转时直接采样；同组 ARM 指令量减少约 66.6% |
+| **沿用相机的检测设置** | 继续使用原厂人脸／人眼开关、自动选眼、左眼／右眼优先，以及原厂 AF 与镜头控制 |
+| **SD 快速启动** | 使用 FujiMod Fast 加载；已有本机约十几秒进入取景的反馈 |
 
-## 直接使用SD包
+RA／FC 的显示接入、成像对照与接续事项见[功能与测试状态](docs/功能与测试状态.md)。
 
-仓库中的配对压缩包位于 `firmware/`；本地整理版还保留 `sd/ra-fc/` 与 `sd/ra-fc-eye/`。每套包含：
+## 眼睛搜索提升了多少？
 
-```text
-FFINIT.BIN
-FFBOOT.BIN
-manifest.json
-```
+对同一组 **200 张照片、347 只可见睁眼**，固定输入和脸框，执行原厂与优化后的 ARM 眼搜索代码：
 
-1. 相机关机，等待读写灯熄灭，取卡接入读卡器。
-2. 使用FAT32测试卡，把同一套的 `FFINIT.BIN`、`FFBOOT.BIN` 放在卡根目录。
-3. 使用已实测成功的原测试卡槽位。**按住后拨轮向内＋AF-ON，再开机，出现画面后松开。** 快速加载版已有真机约十几秒进入取景的反馈。
-4. 进入“图像画质设置→胶片模拟”，选择 REALA ACE 或 FORTE CHROME。
-5. 结束实验时关机；普通开机沿用机内安装的原厂固件路径。
+| 对比项 | 原厂 | 完整版 | 变化 |
+| --- | ---: | ---: | ---: |
+| 找到眼点数／347 | 288 | **313** | **增加 25 个** |
+| 参考眼落入 AF 区域数／347 | 247 | **262** | **增加 15 个** |
+| 整组 ARM 指令量 | 139.55 百万 | **46.63 百万** | **减少约 66.6%** |
+| 局部双眼搜索中位耗时 | 0.306 ms | **0.053 ms** | **约 5.8 倍速度** |
+| 局部双眼搜索 P95 耗时 | 0.402 ms | **0.099 ms** | **减少约 75.4%** |
 
-FFINIT负责加载和交接，FFBOOT包含选定功能的应用映像。完整启动路径见[构建说明](docs/构建说明.md)。眼搜索版会在卡上写入诊断日志；发布包清单会标明启用的模块。
+找到眼点数统计算法返回坐标的眼位；“参考眼落入 AF 区域”进一步统计对焦小框是否覆盖人工标注的眼位。耗时在电脑 QEMU Cortex-A7 环境测量，范围为给定脸框后的双眼搜索核；相机整轮 AF 还包含找脸、调度与镜头动作。
 
-## 从原厂DAT构建
+主要收益来自**缺眼补搜**和**快速采样**，另加入轻量整数模型辅助挑选眼睛候选。原厂 XP4 全图找脸继续工作，新代码处理脸框内的眼睛搜索。详细方法、分组及逐案结果见[眼搜索优化](docs/眼搜索优化.md)。
 
-准备Python **3.10或更新版本**，把自己的GFX100S 2.13原厂 `GXUP0004.DAT` 放入 `inputs/`，运行：
+## 怎么使用？
 
-```powershell
-python scripts/build.py --dat inputs/GXUP0004.DAT --profile ra-fc
-python scripts/build.py --dat inputs/GXUP0004.DAT --profile ra-fc-eye
-```
+1. 在相机中确认机型为 **GFX100S**、原厂固件为 **2.13**，下载上面的完整版压缩包。
+2. 相机关机、读写灯熄灭后取卡。使用 FAT32 卡，将压缩包里的 **`FFINIT.BIN` 和 `FFBOOT.BIN` 两个文件复制到卡根目录**。
+3. 将卡放入已实测成功的测试卡槽。**同时按住后拨轮（向内按下）和 AF-ON，再开机，出现画面后松开。**
+4. 打开“图像画质设置 → 胶片模拟”，即可选择 **REALA ACE** 或 **FORTE CHROME**。眼睛搜索优化随本版启动；按原厂菜单开启人脸／人眼检测即可使用。
+5. 结束后关机。下次普通开机使用机内安装的原厂固件；再次使用扩展功能时重复组合键启动。
 
-默认构建使用Python标准库，包含四线程解包／页扫描与双线程最终文件输出。原厂段从DAT提取，机型地址来自固定配方，RA／FC／眼搜索按配置应用冻结差分；随后重新生成FFINIT、Fast绑定和紧凑复制表。
+完整版会在 SD 卡写入 AF 诊断日志。反馈问题时，请附上包内 `manifest.json` 的版本、操作步骤、问题表现及相关日志。
 
 ```mermaid
 flowchart LR
-    dat["用户提供GFX100S 2.13 DAT"] --> stock["提取原厂段与DDR设置"]
-    stock --> modules["按配置应用RA／FC／眼搜索模块"]
-    modules --> packed["紧凑打包与ARM还原表"]
-    packed --> loader["生成FFINIT与Fast绑定"]
-    loader --> sd["FFINIT.BIN＋FFBOOT.BIN"]
-    classDef source fill:#dbeafe,stroke:#2563eb,color:#172554
-    classDef process fill:#fef3c7,stroke:#d97706,color:#78350f
-    classDef output fill:#dcfce7,stroke:#16a34a,color:#14532d
-    class dat,stock source
-    class modules,packed,loader process
-    class sd output
+    card["复制两个 BIN 到 FAT32 卡根目录"] --> boot["后拨轮向内＋AF-ON 开机"]
+    boot --> full["进入完整版"]
+    full --> film["菜单选择 RA／FC"]
+    full --> eye["原厂检测设置＋眼搜索优化"]
+    full --> shutdown["关机"]
+    shutdown --> normal["普通开机：机内原厂固件"]
+    classDef files fill:#dbeafe,stroke:#2563eb,color:#172554
+    classDef action fill:#fef3c7,stroke:#d97706,color:#78350f
+    classDef feature fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class card files
+    class boot,shutdown action
+    class full,film,eye,normal feature
 ```
 
-## 源代码与模块修改
+## 自己构建完整版
 
-- `src/gfx_sd/`：DAT提取、功能差分、DDR重定位、Fast安装与紧凑打包。
-- `src/film_simulations/`：RA／FC的60份固定地址ARM源片段及RA肩屏入口。
-- `src/eye_search/`：独立眼搜索C核心、36窗补搜及对应版本诊断源码。
-- `src/loader/packed_stage.S`：紧凑映像ARM还原代码。
-- `assets/modules/`：冻结差分、代码片段地址与资源数据。
-- `configs/eye-ranker.json`：当前整数排序模型参数。
-
-重汇编RA／FC源片段：
+准备 **Python 3.10 或更新版本**，把 GFX100S 2.13 原厂 `GXUP0004.DAT` 放入 `inputs/`，在项目目录运行：
 
 ```powershell
-python -m pip install -r requirements-dev.txt
-python scripts/build.py --dat inputs/GXUP0004.DAT --profile ra-fc --assemble
+python scripts/build.py --dat inputs/GXUP0004.DAT
+python scripts/package.py
 ```
 
-独立C／汇编组件通过 `scripts/compile.py --component eye|packed --clang <clang路径>` 编译，输出到 `.build/components/`。详细命令和修改流程见[构建说明](docs/构建说明.md)。
+默认启用全部功能和 Fast 加载，双文件输出在 `sd/ra-fc-eye/`，完整版压缩包输出在 `dist/`。普通构建使用 Python 标准库。开发用模块开关、ARM／C 源码修改和测试命令见[构建说明](docs/构建说明.md)。
 
-## 测试与当前状态
-
-两套冻结版均已有原厂ARM、完整SD模拟器及对应功能验收。新目录重建结果与原发行双文件逐字节比较；源码重汇编、C核心和还原汇编另行比较。
-
-RA／FC覆盖主菜单、Q、四语言说明、肩屏、标准取景、EVF、回放、自定义、包围及机内RAW转换。详细信息布局的FILM值、更多成像组合与视频入口列在[功能与测试状态](docs/功能与测试状态.md)。成像表的来源与拟合阶段也在该文档登记。
-
-肩屏实际输出：
-
-![FC肩屏](docs/images/fc-shoulder.png)
-
-反馈时请提供：配置名、`manifest.json`版本、机身固件版本、启动方式、操作步骤和问题表现。涉及照片或日志时，先选取与问题直接相关的样本。
-
-## 来源与许可
-
-本项目新增构建代码按GPL-2.0-only提供。上游Fast与加载模板来自FujiMod固定版本，沿用其GPL-2.0-only声明。固件字节、图形和拟合参数分别登记来源，见 [UPSTREAM.md](UPSTREAM.md)、[资源来源](assets/README.md)和 [LICENSE](LICENSE)。
-
-发行记录见 [CHANGELOG.md](CHANGELOG.md)。
+源码包含 RA／FC 界面与成像接点、原厂眼搜索优化 C 代码、SD 加载和打包工具。来源与许可见 [UPSTREAM.md](UPSTREAM.md)、[资源来源](assets/README.md)及 [LICENSE](LICENSE)；版本变化见 [CHANGELOG.md](CHANGELOG.md)。

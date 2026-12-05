@@ -1,35 +1,16 @@
 [
   {
-    "profile": "ra-fc",
-    "archive": "gfx100s-2.13-ra-fc-0.1.0-preview.zip",
-    "archive_bytes": 11741502,
-    "paired_files": [
-      {
-        "name": "FFINIT.BIN",
-        "bytes_equal": true,
-        "sha_equal": true
-      },
-      {
-        "name": "FFBOOT.BIN",
-        "bytes_equal": true,
-        "sha_equal": true
-      }
-    ]
-  },
-  {
     "profile": "ra-fc-eye",
-    "archive": "gfx100s-2.13-ra-fc-eye-0.1.0-preview.zip",
-    "archive_bytes": 11745583,
+    "archive": "gfx100s-2.13-full-0.1.1-preview.zip",
+    "archive_bytes": 11748554,
     "paired_files": [
       {
         "name": "FFINIT.BIN",
-        "bytes_equal": true,
-        "sha_equal": true
+        "bytes_equal": true
       },
       {
         "name": "FFBOOT.BIN",
-        "bytes_equal": true,
-        "sha_equal": true
+        "bytes_equal": true
       }
     ]
   }
