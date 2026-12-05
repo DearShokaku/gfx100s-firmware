@@ -9,11 +9,13 @@
 | **`ra-fc`** | REALA ACE、FORTE CHROME、原厂人脸／人眼与镜头对焦、Fast快速加载、紧凑映像 | RA＋FC v3，`9a2aa75a` |
 | `ra-fc-eye` | 上述功能＋36窗缺眼补搜、快速局部重采样、区域排序、原厂AF日志 | 眼搜索优化v1，`3229488e` |
 
+下载：**[RA＋FC](https://github.com/xlxsui/gfx100s-fireware/raw/refs/tags/v0.1.0-preview/firmware/gfx100s-2.13-ra-fc-0.1.0-preview.zip)** · **[RA＋FC＋眼搜索优化](https://github.com/xlxsui/gfx100s-fireware/raw/refs/tags/v0.1.0-preview/firmware/gfx100s-2.13-ra-fc-eye-0.1.0-preview.zip)**。两份ZIP随Git版本标签保存，解压后双文件在根目录。
+
 还可构建 `stock` 和 `ra`。功能组合位于 [configs/profiles.json](configs/profiles.json)。
 
 ## 直接使用SD包
 
-本地整理版的两套文件位于 `sd/ra-fc/` 与 `sd/ra-fc-eye/`。每套包含：
+仓库中的配对压缩包位于 `firmware/`；本地整理版还保留 `sd/ra-fc/` 与 `sd/ra-fc-eye/`。每套包含：
 
 ```text
 FFINIT.BIN
