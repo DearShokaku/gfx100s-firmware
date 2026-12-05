@@ -17,8 +17,7 @@ def package(profile):
     with zipfile.ZipFile(destination, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for name in ['FFINIT.BIN', 'FFBOOT.BIN', 'manifest.json']:
             archive.write(folder / name, name)
-        for name in ['README.md', 'CHANGELOG.md', 'UPSTREAM.md', 'LICENSE', 'docs/功能与测试状态.md', 'docs/构建说明.md', 'docs/验证结果.json', 'docs/眼搜索优化.md', 'docs/FC图标尺寸修复.md', 'docs/FC图标尺寸验证.json',
-                     'docs/images/fc-q-before.png', 'docs/images/fc-q-ra.png', 'docs/images/fc-q-after.png']:
+        for name in ['README.md', 'CHANGELOG.md', 'UPSTREAM.md', 'LICENSE', 'docs/功能与测试状态.md', 'docs/构建说明.md', 'docs/验证结果.json', 'docs/眼搜索优化.md', 'docs/FC图标尺寸修复.md', 'docs/FC图标尺寸验证.json', 'docs/images/fc-q-before.png', 'docs/images/fc-q-ra.png', 'docs/images/fc-q-after.png', 'docs/SD卡准备.md', 'docs/菜单自动翻页排查.md', 'docs/菜单跳页反馈摘要.json', 'docs/菜单ROM读卡对照验证.json']:
             archive.write(ROOT / name, name)
     print(json.dumps(dict(archive=str(destination), bytes=destination.stat().st_size), ensure_ascii=False))
     return destination

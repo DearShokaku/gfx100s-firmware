@@ -49,5 +49,23 @@
       "equal": true
     }
   ],
-  "status": "等待带UI输入事件的新真机日志定位重复事件来源"
+  "status": "同一压缩包重新复制到Windows格式化exFAT卡后，菜单恢复正常",
+  "recovery": {
+    "before_os": "macOS",
+    "before_filesystem": "FAT32",
+    "after_os": "Windows",
+    "after_filesystem": "exFAT",
+    "same_original_archive": true,
+    "files_recopied": [
+      "FFINIT.BIN",
+      "FFBOOT.BIN"
+    ],
+    "menu_normal_after": true
+  },
+  "next_focus": [
+    "卡准备与文件系统路径",
+    "旧目录和文件分配状态",
+    "读写卡及日志写入行为"
+  ],
+  "last_updated": "2026-12-06"
 }
