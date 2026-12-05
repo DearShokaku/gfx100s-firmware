@@ -1,0 +1,53 @@
+{
+  "source_log": "AF000001(1).LOG",
+  "video_seconds": 4.596893,
+  "body": "GFX100S",
+  "firmware": "2.13",
+  "user_report": {
+    "keys_released": true,
+    "stock_boot_normal": true,
+    "sd_menu_self_switches": true
+  },
+  "published": {
+    "tag": "v0.1.1-preview",
+    "base_revision": "3229488e",
+    "logger": "AFD5",
+    "snapshot": null
+  },
+  "events": 3242,
+  "seconds": 46.59,
+  "sequence_gaps": 0,
+  "dropped": 0,
+  "sampled_face_requests": 44,
+  "eye_calls": 0,
+  "region_calls": 0,
+  "cancellations": 4,
+  "key_events_in_original_log": null,
+  "input_regions": [
+    {
+      "name": "key_map",
+      "address": "0x119fd68",
+      "bytes": 256,
+      "equal": true
+    },
+    {
+      "name": "key_scanner",
+      "address": "0x123c000",
+      "bytes": 20480,
+      "equal": true
+    },
+    {
+      "name": "key_event",
+      "address": "0x21fd370",
+      "bytes": 768,
+      "equal": true
+    },
+    {
+      "name": "key_tables",
+      "address": "0x1812760",
+      "bytes": 2560,
+      "equal": true
+    }
+  ],
+  "status": "等待带UI输入事件的新真机日志定位重复事件来源"
+}

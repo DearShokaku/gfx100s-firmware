@@ -2,9 +2,11 @@
 
 给初代 **FUJIFILM GFX100S（原厂固件 2.13）** 增加 REALA ACE、FORTE CHROME，并改善原厂眼睛搜索。从 SD 卡启动后即可使用。
 
-**[下载完整版 SD 固件 · 0.1.2-preview](https://github.com/xlxsui/gfx100s-fireware/raw/refs/tags/v0.1.2-preview/firmware/gfx100s-2.13-full-0.1.2-preview.zip)**
+**[下载当前发布完整版 · 0.1.1-preview](https://github.com/xlxsui/gfx100s-fireware/raw/refs/tags/v0.1.1-preview/firmware/gfx100s-2.13-full-0.1.1-preview.zip)**
 
 只提供这一套完整版，包含 RA、FC、眼睛搜索优化、快速启动和诊断日志。
+
+已收到部分机身在SD扩展启动后菜单自动翻页的反馈，当前正在进行ROM／Fast读卡对照，进展见[排查记录](docs/菜单自动翻页排查.md)。
 
 ## 装上后有什么变化？
 

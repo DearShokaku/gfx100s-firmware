@@ -1,0 +1,48 @@
+{
+  "profile": "menu-idle-rom-control",
+  "application_equal_to_published_full": true,
+  "changed_component": "FFINIT.BIN loader: Fast -> ROM",
+  "ffinit_bytes": 41096,
+  "ffboot_bytes": 37691392,
+  "passed": true,
+  "checks": {
+    "length": true,
+    "crc": true,
+    "modules": true
+  },
+  "arm_restores": [
+    {
+      "route": "rom-stage",
+      "reached": 256,
+      "expected": 256,
+      "host_seconds": 0.75,
+      "ranges": [
+        {
+          "address": 0,
+          "bytes": 19152730,
+          "equal": true,
+          "first_difference": null
+        },
+        {
+          "address": 19152730,
+          "bytes": 19152730,
+          "equal": true,
+          "first_difference": null
+        },
+        {
+          "address": 38305460,
+          "bytes": 19152730,
+          "equal": true,
+          "first_difference": null
+        },
+        {
+          "address": 57458190,
+          "bytes": 19152730,
+          "equal": true,
+          "first_difference": null
+        }
+      ],
+      "passed": true
+    }
+  ]
+}
