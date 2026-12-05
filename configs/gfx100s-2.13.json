@@ -1,0 +1,116 @@
+{
+  "model": "GFX100S",
+  "firmware": "2.13",
+  "source_bytes": 50197040,
+  "source_sha256": "ea997915ac5accc79699392b47909bb29506f66ec8d571e5804dd1fb0408fd12",
+  "ram_bytes": 73842688,
+  "regions": [
+    {
+      "address": 0,
+      "dat_offset": 131700,
+      "size": 262144,
+      "compression": "raw",
+      "decoded_size": 262144
+    },
+    {
+      "address": 262144,
+      "dat_offset": 393844,
+      "size": 112224,
+      "compression": "raw",
+      "decoded_size": 112224
+    },
+    {
+      "address": 1966080,
+      "dat_offset": 26215028,
+      "size": 3538944,
+      "compression": "method4",
+      "decoded_size": 6797480
+    },
+    {
+      "address": 9306112,
+      "dat_offset": 31195764,
+      "size": 671421,
+      "compression": "raw",
+      "decoded_size": 671421
+    },
+    {
+      "address": 14811136,
+      "dat_offset": 1311348,
+      "size": 1024,
+      "compression": "raw",
+      "decoded_size": 1024
+    },
+    {
+      "address": 14812160,
+      "dat_offset": 1442420,
+      "size": 149888,
+      "compression": "raw",
+      "decoded_size": 149888
+    },
+    {
+      "address": 15860736,
+      "dat_offset": 1966708,
+      "size": 149888,
+      "compression": "raw",
+      "decoded_size": 149888
+    },
+    {
+      "address": 16912384,
+      "dat_offset": 2490996,
+      "size": 3932160,
+      "compression": "method4",
+      "decoded_size": 8389100
+    },
+    {
+      "address": 32669696,
+      "dat_offset": 6423156,
+      "size": 5505024,
+      "compression": "method4",
+      "decoded_size": 10248192
+    },
+    {
+      "address": 62861312,
+      "dat_offset": 11928180,
+      "size": 4980736,
+      "compression": "method4",
+      "decoded_size": 10981376
+    }
+  ],
+  "base_edits": [
+    {
+      "address": 1552,
+      "data": "000053e3"
+    },
+    {
+      "address": 1624,
+      "data": "000053e3"
+    },
+    {
+      "address": 4296,
+      "data": "000053e3"
+    },
+    {
+      "address": 14811144,
+      "data": "01000000"
+    }
+  ],
+  "setup": {
+    "dat_offset": 628,
+    "active_size": 29952,
+    "slot_size": 131072,
+    "flash_aperture": 4026531840,
+    "code_offset": 2048,
+    "code_size": 6816,
+    "continuation_offset": 29536,
+    "continuation_address": 4026561376,
+    "linked_sram_base": 4293984256
+  },
+  "file_api": {
+    "mount": 4293927888,
+    "open": 4293928064,
+    "read": 4293928420,
+    "close": 4293928920,
+    "load_address": 4293984256,
+    "workspace": 4294105088
+  }
+}

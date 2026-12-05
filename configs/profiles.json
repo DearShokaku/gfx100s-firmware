@@ -1,0 +1,31 @@
+{
+  "stock": {
+    "description": "原厂功能与SD快速加载",
+    "modules": [],
+    "revision": "9a2aa75a"
+  },
+  "ra": {
+    "description": "REALA ACE与原厂对焦",
+    "modules": [
+      "ra"
+    ],
+    "revision": "9a2aa75a"
+  },
+  "ra-fc": {
+    "description": "REALA ACE、FORTE CHROME与原厂对焦",
+    "modules": [
+      "ra",
+      "fc"
+    ],
+    "revision": "9a2aa75a"
+  },
+  "ra-fc-eye": {
+    "description": "RA、FC、36窗缺眼补搜、快速重采样、区域排序与原厂AF日志",
+    "modules": [
+      "ra",
+      "fc",
+      "eye"
+    ],
+    "revision": "3229488e"
+  }
+}

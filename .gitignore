@@ -1,0 +1,13 @@
+/inputs/*
+!/inputs/README.md
+/sd/**/*.BIN
+/sd/**/*.bin
+/sd/**/manifest.json
+/dist/
+/.build/
+__pycache__/
+*.py[cod]
+.venv/
+*.o
+*.elf
+*.su

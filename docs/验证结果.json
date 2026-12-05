@@ -1,0 +1,66 @@
+{
+  "passed": true,
+  "source": "GFX100S 2.13 official DAT",
+  "builds": [
+    {
+      "profile": "ra-fc",
+      "release_equal": true,
+      "reassembled": 60,
+      "files": [
+        {
+          "name": "FFINIT.BIN",
+          "bytes": 41096,
+          "sha256": "4d5d99197fffe19ce686debc040fcf939927a6e86fd211354a9b1ee62917362d"
+        },
+        {
+          "name": "FFBOOT.BIN",
+          "bytes": 37662720,
+          "sha256": "dfb1c510d3315bbe1a8924f3e208fd5fcb82604c5bd86f1a30ac81098ebcc943"
+        }
+      ]
+    },
+    {
+      "profile": "ra-fc-eye",
+      "release_equal": true,
+      "reassembled": 60,
+      "files": [
+        {
+          "name": "FFINIT.BIN",
+          "bytes": 41096,
+          "sha256": "e25b8274f62788fb67b856b2aaaed67b3d05a13a11ccbb63c29072a11cf534fa"
+        },
+        {
+          "name": "FFBOOT.BIN",
+          "bytes": 37691392,
+          "sha256": "2505e8b02b8528fa99f7cb62932f7186f6e8fa4af2b7050d8dc4265925c5f6cf"
+        }
+      ]
+    }
+  ],
+  "arm_restore": [
+    {
+      "profile": "ra-fc",
+      "returned": true,
+      "complete_ram_equal": true,
+      "bytes": 74055764
+    },
+    {
+      "profile": "ra-fc-eye",
+      "returned": true,
+      "complete_ram_equal": true,
+      "bytes": 76610920
+    }
+  ],
+  "source_components": [
+    {
+      "component": "packed",
+      "bytes": 256,
+      "equal": true
+    },
+    {
+      "component": "eye",
+      "bytes": 16384,
+      "equal": true
+    }
+  ]
+}

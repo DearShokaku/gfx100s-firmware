@@ -1,0 +1,362 @@
+[
+  {
+    "module": "fc",
+    "address": 8847360,
+    "bytes": 60,
+    "source": "src/film_simulations/fc-core/0000.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8847616,
+    "bytes": 48,
+    "source": "src/film_simulations/fc-core/0100.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8847744,
+    "bytes": 20,
+    "source": "src/film_simulations/fc-core/0180.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8847808,
+    "bytes": 20,
+    "source": "src/film_simulations/fc-core/01c0.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8847904,
+    "bytes": 8,
+    "source": "src/film_simulations/fc-core/0220.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8847936,
+    "bytes": 12,
+    "source": "src/film_simulations/fc-core/0240.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8847968,
+    "bytes": 24,
+    "source": "src/film_simulations/fc-core/0260.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8848032,
+    "bytes": 20,
+    "source": "src/film_simulations/fc-core/02a0.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8848128,
+    "bytes": 16,
+    "source": "src/film_simulations/fc-core/0300.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8848192,
+    "bytes": 16,
+    "source": "src/film_simulations/fc-core/0340.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8848256,
+    "bytes": 16,
+    "source": "src/film_simulations/fc-core/0380.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8848320,
+    "bytes": 16,
+    "source": "src/film_simulations/fc-core/03c0.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8848384,
+    "bytes": 16,
+    "source": "src/film_simulations/fc-core/0400.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8848448,
+    "bytes": 16,
+    "source": "src/film_simulations/fc-core/0440.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8884224,
+    "bytes": 24,
+    "source": "src/film_simulations/fc-ui/0000.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8884320,
+    "bytes": 84,
+    "source": "src/film_simulations/fc-ui/0060.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8884448,
+    "bytes": 84,
+    "source": "src/film_simulations/fc-ui/00e0.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8888320,
+    "bytes": 248,
+    "source": "src/film_simulations/fc-ui/1000.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8888576,
+    "bytes": 228,
+    "source": "src/film_simulations/fc-ui/1100.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8888832,
+    "bytes": 224,
+    "source": "src/film_simulations/fc-ui/1200.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8889088,
+    "bytes": 224,
+    "source": "src/film_simulations/fc-ui/1300.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8884608,
+    "bytes": 28,
+    "source": "src/film_simulations/fc-ui/0180.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8884672,
+    "bytes": 20,
+    "source": "src/film_simulations/fc-ui/01c0.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8884736,
+    "bytes": 20,
+    "source": "src/film_simulations/fc-ui/0200.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8884800,
+    "bytes": 20,
+    "source": "src/film_simulations/fc-ui/0240.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8884864,
+    "bytes": 20,
+    "source": "src/film_simulations/fc-ui/0280.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8884928,
+    "bytes": 20,
+    "source": "src/film_simulations/fc-ui/02c0.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8884992,
+    "bytes": 20,
+    "source": "src/film_simulations/fc-ui/0300.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8885248,
+    "bytes": 36,
+    "source": "src/film_simulations/fc-ui/0400.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8885344,
+    "bytes": 40,
+    "source": "src/film_simulations/fc-ui/0460.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8885440,
+    "bytes": 28,
+    "source": "src/film_simulations/fc-ui/04c0.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8885568,
+    "bytes": 184,
+    "source": "src/film_simulations/fc-ui/0540.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8885888,
+    "bytes": 72,
+    "source": "src/film_simulations/fc-ui/0680.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8886016,
+    "bytes": 12,
+    "source": "src/film_simulations/fc-ui/0700.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8886048,
+    "bytes": 12,
+    "source": "src/film_simulations/fc-ui/0720.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8886080,
+    "bytes": 12,
+    "source": "src/film_simulations/fc-ui/0740.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8886112,
+    "bytes": 12,
+    "source": "src/film_simulations/fc-ui/0760.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8886144,
+    "bytes": 12,
+    "source": "src/film_simulations/fc-ui/0780.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8886176,
+    "bytes": 12,
+    "source": "src/film_simulations/fc-ui/07a0.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8886208,
+    "bytes": 56,
+    "source": "src/film_simulations/fc-ui/07c0.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8886336,
+    "bytes": 56,
+    "source": "src/film_simulations/fc-ui/0840.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8886464,
+    "bytes": 56,
+    "source": "src/film_simulations/fc-ui/08c0.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8886592,
+    "bytes": 56,
+    "source": "src/film_simulations/fc-ui/0940.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8886720,
+    "bytes": 56,
+    "source": "src/film_simulations/fc-ui/09c0.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8886848,
+    "bytes": 56,
+    "source": "src/film_simulations/fc-ui/0a40.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8887040,
+    "bytes": 24,
+    "source": "src/film_simulations/fc-ui/0b00.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8887104,
+    "bytes": 12,
+    "source": "src/film_simulations/fc-ui/0b40.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8887168,
+    "bytes": 24,
+    "source": "src/film_simulations/fc-ui/0b80.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8887232,
+    "bytes": 12,
+    "source": "src/film_simulations/fc-ui/0bc0.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8887296,
+    "bytes": 32,
+    "source": "src/film_simulations/fc-ui/0c00.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8887360,
+    "bytes": 44,
+    "source": "src/film_simulations/fc-ui/0c40.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8887552,
+    "bytes": 240,
+    "source": "src/film_simulations/fc-ui/0d00.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8887808,
+    "bytes": 224,
+    "source": "src/film_simulations/fc-ui/0e00.asm"
+  },
+  {
+    "module": "fc",
+    "address": 8888064,
+    "bytes": 236,
+    "source": "src/film_simulations/fc-ui/0f00.asm"
+  },
+  {
+    "module": "ra",
+    "address": 32669760,
+    "bytes": 416,
+    "source": "src/film_simulations/ra/curve.asm"
+  },
+  {
+    "module": "ra",
+    "address": 32670176,
+    "bytes": 100,
+    "source": "src/film_simulations/ra/matrix.asm"
+  },
+  {
+    "module": "ra",
+    "address": 32670276,
+    "bytes": 64,
+    "source": "src/film_simulations/ra/lut_selector.asm"
+  },
+  {
+    "module": "ra",
+    "address": 32670340,
+    "bytes": 116,
+    "source": "src/film_simulations/ra/four.asm"
+  },
+  {
+    "module": "ra",
+    "address": 32670464,
+    "bytes": 136,
+    "source": "src/film_simulations/ra/auxiliary.asm"
+  },
+  {
+    "module": "ra",
+    "address": 32670624,
+    "bytes": 176,
+    "source": "src/film_simulations/ra/chrome.asm"
+  }
+]
