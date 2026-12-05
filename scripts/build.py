@@ -40,7 +40,7 @@ def build(dat, profile, output, loader='fast', layout='packed', assemble=False):
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         files = list(pool.map(save, [('FFINIT.BIN', init), ('FFBOOT.BIN', image)]))
-    manifest = dict(project='gfx100s-fireware', version='0.1.1-preview', model='GFX100S', firmware='2.13',
+    manifest = dict(project='gfx100s-fireware', version='0.1.2-preview', model='GFX100S', firmware='2.13',
                     profile=profile, description=selected['description'], modules=features['enabled'],
                     reassembled=features['reassembled'], loader=loader, layout=layout, packing=stage,
                     baseline_revision=selected['revision'], source_firmware=dat.name, files=files)

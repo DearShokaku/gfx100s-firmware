@@ -1,6 +1,6 @@
 # 下载完整版
 
-**[GFX100S 2.13 完整版 · 0.1.1-preview](gfx100s-2.13-full-0.1.1-preview.zip)**
+**[GFX100S 2.13 完整版 · 0.1.2-preview](gfx100s-2.13-full-0.1.2-preview.zip)**
 
 包含 REALA ACE、FORTE CHROME、原厂眼搜索优化、Fast 快速加载及 AF 诊断日志。
 

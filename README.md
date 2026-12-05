@@ -2,7 +2,7 @@
 
 给初代 **FUJIFILM GFX100S（原厂固件 2.13）** 增加 REALA ACE、FORTE CHROME，并改善原厂眼睛搜索。从 SD 卡启动后即可使用。
 
-**[下载完整版 SD 固件 · 0.1.1-preview](https://github.com/xlxsui/gfx100s-fireware/raw/refs/tags/v0.1.1-preview/firmware/gfx100s-2.13-full-0.1.1-preview.zip)**
+**[下载完整版 SD 固件 · 0.1.2-preview](https://github.com/xlxsui/gfx100s-fireware/raw/refs/tags/v0.1.2-preview/firmware/gfx100s-2.13-full-0.1.2-preview.zip)**
 
 只提供这一套完整版，包含 RA、FC、眼睛搜索优化、快速启动和诊断日志。
 
@@ -16,6 +16,8 @@
 | **减少眼搜索计算量** | 复用旋转和坐标计算，零滚转时直接采样；同组 ARM 指令量减少约 66.6% |
 | **沿用相机的检测设置** | 继续使用原厂人脸／人眼开关、自动选眼、左眼／右眼优先，以及原厂 AF 与镜头控制 |
 | **SD 快速启动** | 使用 FujiMod Fast 加载；已有本机约十几秒进入取景的反馈 |
+
+本版修正 FC 的 Q 图标偏小，实际大小与原厂同位置对齐，见[前后对照](docs/FC图标尺寸修复.md)。
 
 RA／FC 的显示接入、成像对照与接续事项见[功能与测试状态](docs/功能与测试状态.md)。
 

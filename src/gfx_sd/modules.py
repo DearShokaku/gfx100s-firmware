@@ -2,6 +2,8 @@
 
 import json
 
+from .film_art import FilmArtwork
+
 
 class FeatureModules:
     """中文类说明：差分使用固件地址、数据偏移与长度，保留独立模块依赖。"""
@@ -21,6 +23,8 @@ class FeatureModules:
             image.extend(bytes(module['output_bytes'] - len(image)))
             for address, offset, size in module['records']:
                 image[address:address + size] = payload[offset:offset + size]
+            if name == 'fc':
+                FilmArtwork.fit_fc_quick(image)
             applied.append(name)
         count = self.assemble(image, enabled) if assemble else 0
         return image, dict(enabled=applied, reassembled=count)

@@ -10,12 +10,12 @@
         {
           "name": "FFINIT.BIN",
           "bytes": 41096,
-          "sha256": "4d5d99197fffe19ce686debc040fcf939927a6e86fd211354a9b1ee62917362d"
+          "sha256": "1ff84ba698c82ba980e817fc98bffeafd9332b9a0fbb7e0baa17a0ef65c88760"
         },
         {
           "name": "FFBOOT.BIN",
           "bytes": 37662720,
-          "sha256": "dfb1c510d3315bbe1a8924f3e208fd5fcb82604c5bd86f1a30ac81098ebcc943"
+          "sha256": "48cc072cf817b40c0e0fd12c320a02c402e0757ecca15c29d1361069b126e98d"
         }
       ]
     },
@@ -27,12 +27,12 @@
         {
           "name": "FFINIT.BIN",
           "bytes": 41096,
-          "sha256": "e25b8274f62788fb67b856b2aaaed67b3d05a13a11ccbb63c29072a11cf534fa"
+          "sha256": "2204a187a5cdfec48c7d8e40e480ed3ac2ef202e7b1688dc2ce4191602c419dc"
         },
         {
           "name": "FFBOOT.BIN",
           "bytes": 37691392,
-          "sha256": "2505e8b02b8528fa99f7cb62932f7186f6e8fa4af2b7050d8dc4265925c5f6cf"
+          "sha256": "b4b6dc4c16b14510554852179bbafd30232404a4825ef59f94b6cdcf2fe67977"
         }
       ]
     }
@@ -51,16 +51,5 @@
       "bytes": 76610920
     }
   ],
-  "source_components": [
-    {
-      "component": "packed",
-      "bytes": 256,
-      "equal": true
-    },
-    {
-      "component": "eye",
-      "bytes": 16384,
-      "equal": true
-    }
-  ]
+  "source_components": []
 }

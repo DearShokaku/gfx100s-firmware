@@ -1,0 +1,59 @@
+{
+  "version": "0.1.2-preview",
+  "source": "SD Boot ROM启动后的原厂Q帧缓冲，1024×768",
+  "resource": "FF002009",
+  "screens": [
+    {
+      "name": "before",
+      "bounds": [
+        867,
+        283,
+        925,
+        325
+      ],
+      "width": 58,
+      "height": 42
+    },
+    {
+      "name": "provia",
+      "bounds": [
+        837,
+        272,
+        954,
+        343
+      ],
+      "width": 117,
+      "height": 71
+    },
+    {
+      "name": "ra",
+      "bounds": [
+        837,
+        272,
+        954,
+        343
+      ],
+      "width": 117,
+      "height": 71
+    },
+    {
+      "name": "after",
+      "bounds": [
+        838,
+        272,
+        954,
+        343
+      ],
+      "width": 116,
+      "height": 71
+    }
+  ],
+  "checks": {
+    "visible_size_aligned": true,
+    "other_bytes_equal": true,
+    "unit_tests": 5,
+    "arm_restore": true,
+    "source_reassembled": 60
+  },
+  "new_runtime_safety_checks": []
+}
