@@ -58,3 +58,5 @@ python scripts/replay_avc_slice_receipt.py --dat GXUP0004.DAT --rasc-src third_p
 python scripts/replay_avc_input_release.py --dat GXUP0004.DAT --rasc-src third_party/rasc-devkit
 python scripts/replay_avc_slice_profile.py --dat GXUP0004.DAT --rasc-src third_party/rasc-devkit
 ```
+
+后续已在原厂 SOC_VDMA 的源组寄存器中对上末组、作业和两块 YC 的地址，并追到下代写端的启动命令。[AVC 末组源地址与同槽复用](AVC末组源地址与同槽复用.md)
