@@ -1,4 +1,4 @@
-"""从 GFX100S 2.13 的原厂 DAT 读取图像几何、参考时序、4K 采集缓冲布局和录像场景。"""
+"""从 GFX100S 2.13 原厂 DAT 读取图像几何、参考时序、4K 采集布局及取景和录像场景。"""
 
 import argparse
 import csv
@@ -72,12 +72,12 @@ def class4_capture_layout(data):
             stride_bytes, stride_bytes * height)
 
 
-def movie_scenarios(data, profile):
-    """读取普通 4K 场景在 DAT 随包配置下的选择表行号及两列采集 ID。"""
-    label_pos = 0x02605EE8 - STREAM_BASE
-    for scenario in range(1786, 1798):
+def scenario_rows(data, profile, scenarios, label_va):
+    """按记录编号读取随包配置和对齐存放的原厂日文标签。"""
+    label_pos = label_va - STREAM_BASE
+    for scenario in scenarios:
         label_end = data.index(0, label_pos)
-        label = data[label_pos:label_end].decode('ascii')
+        label = data[label_pos:label_end].decode('cp932')
         label_pos = (label_end + 4) & ~3  # 每个字符串均以 NUL 结束，并按 4 字节对齐
         record = 0x02783AC0 - STREAM_BASE + 0x2C * scenario
         ordinal, = struct.unpack_from('<H', data, record + 0x14)
@@ -87,6 +87,17 @@ def movie_scenarios(data, profile):
         row = profile[key]
         mode0, mode1 = struct.unpack_from('<BB', data, 0x027687AC - STREAM_BASE + 2 * row)
         yield scenario, label, f'0x{key:04X}', row, f'0x{mode0:02X}', f'0x{mode1:02X}'
+
+
+def movie_scenarios(data, profile):
+    return scenario_rows(data, profile, range(1786, 1798), 0x02605EE8)
+
+
+def preview_scenarios(data, profile):
+    for row in scenario_rows(data, profile, range(150), 0x025F3848):
+        scenario, label = row[:2]
+        if label.startswith(f'[{scenario}]通常スルー:') and ('_LCD_' in label or '_EVF_' in label):
+            yield row
 
 
 def mode_id(value):
@@ -103,13 +114,15 @@ def main():
     group.add_argument('--mode', type=mode_id, action='append', help='选择一个模式，可重复；默认打印全部')
     group.add_argument('--capture-layout', action='store_true', help='打印 CMOS 类别 4 的录像输入布局')
     group.add_argument('--movie-scenarios', action='store_true', help='打印随包配置下普通 4K 录像场景及其采集 ID')
+    group.add_argument('--preview-scenarios', action='store_true', help='打印 LCD/EVF 普通取景场景及两列采集 ID')
     args = parser.parse_args()
     table = csv.writer(sys.stdout, delimiter='\t', lineterminator='\n')
     try:
         data, profile = read_tables(args.dat)
-        if args.movie_scenarios:
+        if args.movie_scenarios or args.preview_scenarios:
             table.writerow(SCENARIO_COLUMNS)
-            table.writerows(movie_scenarios(data, profile))
+            table.writerows(preview_scenarios(data, profile) if args.preview_scenarios
+                            else movie_scenarios(data, profile))
         elif args.capture_layout:
             table.writerow(LAYOUT_COLUMNS)
             table.writerow(class4_capture_layout(data))

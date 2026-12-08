@@ -62,3 +62,21 @@ class VideoReadoutTests(unittest.TestCase):
             expected.append((scenario, label, f'0x{key:04X}', row,
                              f'0x{0x50 + n:02X}', f'0x{0x70 + n:02X}'))
         self.assertEqual(list(readout.movie_scenarios(data, profile)), expected)
+
+    def test_preview_decodes_japanese_and_selects_lcd_and_evf(self):
+        base = readout.STREAM_BASE
+        records = 0x02783AC0 - base
+        data = bytearray(records + 150 * 0x2C)
+        profile = bytes((2,))
+        struct.pack_into('<BB', data, 0x027687AC - base + 2 * profile[0], 0x82, 0x83)
+        label_pos = 0x025F3848 - base
+        names = {0: '通常スルー:シングル_LCD_LOW_F50', 1: 'MFスルー_LCD_LOW_F50',
+                 149: '通常スルー:顔ON_EVF_HIGH2_F60'}
+        for scenario in range(150):
+            label = f'[{scenario}]' + names.get(scenario, '通常スルー:顔ON_OVF_LOW_F60')
+            text = label.encode('cp932') + b'\0'
+            data[label_pos:label_pos + len(text)] = text
+            label_pos += (len(text) + 3) // 4 * 4
+            struct.pack_into('<H', data, records + scenario * 0x2C + 0x14, scenario)
+        expected = [(i, f'[{i}]' + names[i], '0x0000', 2, '0x82', '0x83') for i in (0, 149)]
+        self.assertEqual(list(readout.preview_scenarios(data, profile)), expected)
