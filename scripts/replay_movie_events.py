@@ -15,7 +15,7 @@ import sys
 import unicorn
 from unicorn import arm_const as arm
 
-from inspect_video_readout import ROOT, STREAM_BASE, STREAM_HASH
+from inspect_video_readout import PROFILE_OFFSET, PROFILE_SIZE, ROOT, STREAM_BASE, STREAM_HASH
 from gfx_sd.image import FirmwareImage
 
 
@@ -28,7 +28,7 @@ COLUMNS = ('mode', 'slot', 'original_A_before_adjust', 'input_A', 'input_B',
            'slot_primary', 'slot_secondary', 'payload_addr', 'pitch', 'span', 'rows', 'wrapper_event')
 
 
-def read_segments(path):
+def read_segments_and_profile(path):
     config = json.loads((ROOT / 'configs/gfx100s-2.13.json').read_text(encoding='utf-8'))
     firmware = FirmwareImage(path, config)
     regions = {region['address']: region for region in config['regions']}
@@ -38,10 +38,14 @@ def read_segments(path):
         if sha256(data).hexdigest() != expected:
             raise ValueError(f'地址 {address:#x} 的解码段与 2.13 不符')
         segments[address] = bytes(data)
-    return segments
+    return segments, firmware.data[PROFILE_OFFSET:PROFILE_OFFSET + PROFILE_SIZE]
 
 
-def replay(segments, mode, route):
+def read_segments(path):
+    return read_segments_and_profile(path)[0]
+
+
+def replay(segments, mode, route, profile=None):
     cpu = unicorn.Uc(unicorn.UC_ARCH_ARM, unicorn.UC_MODE_ARM)
     cpu.ctl_set_cpu_model(arm.UC_CPU_ARM_CORTEX_A15)
     for address, data in segments.items():
@@ -50,13 +54,22 @@ def replay(segments, mode, route):
 
     ram = 0x70000000
     for address, size in ((0x01B1D000, 0x2000), (0x02D78000, 0x1000), (0x02D7D000, 0x1000),
-                          (0x02DA3000, 0x3000), (0x02FEC000, 0x1000), (0x03440000, 0x2000),
+                          (0x02DA3000, 0x3000), (0x02FEC000, 0x1000), (0x033CF000, 0x1000),
+                          (0x0343E000, 0x2000), (0x03440000, 0x2000),
                           (0x03505000, 0x1000), (0x0350F000, 0x2000), (0x03517000, 0x2000),
                           (ram, 0x50000)):
         cpu.mem_map(address, size, unicorn.UC_PROT_READ | unicorn.UC_PROT_WRITE)
 
     def put(address, fmt, value):
         cpu.mem_write(address, struct.pack('<' + fmt, value))
+
+    if mode == 0xA1:
+        if not profile:
+            raise ValueError('EXZM 模式的坐标函数需要随包配置')
+        cpu.mem_map(0x018C3000, 4096)
+        cpu.mem_map(0x04E08000, len(profile))
+        cpu.mem_write(0x04E08000, bytes(profile))
+        put(0x018C3CF0, 'I', 0x04E08000)
 
     def get(address, fmt):
         return struct.unpack('<' + fmt, cpu.mem_read(address, struct.calcsize('<' + fmt)))
@@ -124,7 +137,8 @@ def replay(segments, mode, route):
         run(0x024D86F8, 0x024D8788)
         payload_address, = get(event + 8, 'Q')
         pitch, span = get(event + 0x18, 'II')
-        if (payload_address, pitch, span) != (addr_a, 8192, 18055168):
+        expected_layout = (0, 0) if mode == 0xA1 else (8192, 18055168)
+        if payload_address != addr_a or (pitch, span) != expected_layout:
             raise ValueError(f'第 {index} 槽的事件地址、行距或跨度不匹配')
 
         run(0x0239FB7C, 0x0232E370, 0x17, event)
@@ -140,19 +154,20 @@ def replay(segments, mode, route):
         if address != payload_address:
             raise ValueError(f'录像接收端读出的第 {index} 槽地址不匹配')
         addresses = (raw_a, addr_a, addr_b, primary, secondary, address)
-        yield (hex(mode), index, *(f'{a:#011x}' for a in addresses), pitch, span, span // pitch, hex(event_id))
+        rows = span // pitch if pitch else None
+        yield (hex(mode), index, *(f'{a:#011x}' for a in addresses), pitch, span, rows, hex(event_id))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dat', type=Path, required=True, help='原厂 GFX100S 2.13 GXUP0004.DAT')
-    parser.add_argument('--mode', type=lambda s: int(s, 0), choices=range(0x5B, 0x5F), default=0x5E,
-                        help='普通 4K 采集模式（默认 0x5E）')
+    parser.add_argument('--mode', type=lambda s: int(s, 0), choices=(0x5B, 0x5C, 0x5D, 0x5E, 0xA1), default=0x5E,
+                        help='普通 4K 采集模式（默认 0x5E），或 0xA1 作为同池对照')
     parser.add_argument('--route', type=int, choices=range(3, 9), default=3, help='录像器路由（默认 3）')
     args = parser.parse_args()
     try:
-        segments = read_segments(args.dat)
-        rows = list(replay(segments, args.mode, args.route))
+        segments, profile = read_segments_and_profile(args.dat)
+        rows = list(replay(segments, args.mode, args.route, profile))
     except (OSError, RuntimeError, ValueError) as exc:
         parser.exit(1, f'{parser.prog}: {exc}\n')
     table = csv.writer(sys.stdout, delimiter='\t', lineterminator='\n')
