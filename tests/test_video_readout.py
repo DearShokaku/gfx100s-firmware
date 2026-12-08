@@ -1,4 +1,4 @@
-"""用合成的表项分开验证模式参考帧率、有效行宽与缓冲步长。"""
+"""用合成表项验证模式参考帧率、缓冲步长和录像场景选择。"""
 
 from pathlib import Path
 import struct
@@ -39,3 +39,26 @@ class VideoReadoutTests(unittest.TestCase):
         struct.pack_into('<I', data, offset + 0x88, 8)
         self.assertEqual(readout.class4_capture_layout(data),
                          (4, '0x02736AA8', 7, 3, 14, 16, 48))
+
+    def test_scenarios_use_packaged_row_and_preserve_both_mode_ids(self):
+        base = readout.STREAM_BASE
+        records = 0x02783AC0 - base
+        data = bytearray(records + 1798 * 0x2C)
+        profile = bytearray(0x7000)
+        label_pos = 0x02605EE8 - base
+        expected = []
+        for n, scenario in enumerate(range(1786, 1798)):
+            label = f'[{scenario}]4K_{23 + n}fps_F50'
+            text = label.encode() + b'\0'
+            data[label_pos:label_pos + len(text)] = text
+            label_pos += (len(text) + 3) // 4 * 4
+            key = 0x6DF0 + n
+            record = records + scenario * 0x2C
+            struct.pack_into('<I', data, record + 0x0C, key)
+            struct.pack_into('<H', data, record + 0x14, scenario)
+            row = 87 - 3 * n
+            profile[key] = row
+            struct.pack_into('<BB', data, 0x027687AC - base + 2 * row, 0x50 + n, 0x70 + n)
+            expected.append((scenario, label, f'0x{key:04X}', row,
+                             f'0x{0x50 + n:02X}', f'0x{0x70 + n:02X}'))
+        self.assertEqual(list(readout.movie_scenarios(data, profile)), expected)

@@ -1,4 +1,4 @@
-"""从 GFX100S 2.13 的原厂 DAT 读取图像几何、参考时序和一组 4K 采集缓冲布局。"""
+"""从 GFX100S 2.13 的原厂 DAT 读取图像几何、参考时序、4K 采集缓冲布局和录像场景。"""
 
 import argparse
 import csv
@@ -21,15 +21,20 @@ MODE_COLUMNS = ('mode', 'category', 'geometry_row', 'width', 'height', 'x_diviso
                 'period_a_ticks', 'period_b_ticks')
 LAYOUT_COLUMNS = ('cmos_class', 'record_va', 'stage1_width', 'height_lines',
                   'active_row_bytes', 'stride_bytes', 'frame_bytes')
+SCENARIO_COLUMNS = ('scenario_id', 'firmware_label', 'configuration_key', 'selector_row',
+                    'mode_id_col0', 'mode_id_col1')
+PROFILE_OFFSET = 0x000C0274
+PROFILE_SIZE = 0x72000
 
 
-def read_stream(path):
+def read_tables(path):
     config = json.loads((ROOT / 'configs/gfx100s-2.13.json').read_text(encoding='utf-8'))
     region = next(region for region in config['regions'] if region['address'] == STREAM_BASE)
-    _, data = FirmwareImage(path, config).extract(region)
+    image = FirmwareImage(path, config)
+    _, data = image.extract(region)
     if hashlib.sha256(data).hexdigest() != STREAM_HASH:
         raise ValueError('解码段摘要不匹配，无法使用 2.13 的表地址')
-    return data
+    return data, image.data[PROFILE_OFFSET:PROFILE_OFFSET + PROFILE_SIZE]
 
 
 def mode_fields(data, mode):
@@ -67,6 +72,23 @@ def class4_capture_layout(data):
             stride_bytes, stride_bytes * height)
 
 
+def movie_scenarios(data, profile):
+    """读取普通 4K 场景在 DAT 随包配置下的选择表行号及两列采集 ID。"""
+    label_pos = 0x02605EE8 - STREAM_BASE
+    for scenario in range(1786, 1798):
+        label_end = data.index(0, label_pos)
+        label = data[label_pos:label_end].decode('ascii')
+        label_pos = (label_end + 4) & ~3  # 每个字符串均以 NUL 结束，并按 4 字节对齐
+        record = 0x02783AC0 - STREAM_BASE + 0x2C * scenario
+        ordinal, = struct.unpack_from('<H', data, record + 0x14)
+        if ordinal != scenario or not label.startswith(f'[{scenario}]'):
+            raise ValueError(f'场景 {scenario} 的标签与记录编号不一致')
+        key, = struct.unpack_from('<I', data, record + 0x0C)
+        row = profile[key]
+        mode0, mode1 = struct.unpack_from('<BB', data, 0x027687AC - STREAM_BASE + 2 * row)
+        yield scenario, label, f'0x{key:04X}', row, f'0x{mode0:02X}', f'0x{mode1:02X}'
+
+
 def mode_id(value):
     mode = int(value, 0)
     if not 0 <= mode < MODE_COUNT:
@@ -80,18 +102,22 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--mode', type=mode_id, action='append', help='选择一个模式，可重复；默认打印全部')
     group.add_argument('--capture-layout', action='store_true', help='打印 CMOS 类别 4 的录像输入布局')
+    group.add_argument('--movie-scenarios', action='store_true', help='打印随包配置下普通 4K 录像场景及其采集 ID')
     args = parser.parse_args()
+    table = csv.writer(sys.stdout, delimiter='\t', lineterminator='\n')
     try:
-        data = read_stream(args.dat)
+        data, profile = read_tables(args.dat)
+        if args.movie_scenarios:
+            table.writerow(SCENARIO_COLUMNS)
+            table.writerows(movie_scenarios(data, profile))
+        elif args.capture_layout:
+            table.writerow(LAYOUT_COLUMNS)
+            table.writerow(class4_capture_layout(data))
+        else:
+            table.writerow(MODE_COLUMNS)
+            table.writerows(mode_fields(data, mode) for mode in args.mode or range(MODE_COUNT))
     except (OSError, ValueError) as exc:
         parser.exit(1, f'{parser.prog}: {exc}\n')
-    table = csv.writer(sys.stdout, delimiter='\t', lineterminator='\n')
-    if args.capture_layout:
-        table.writerow(LAYOUT_COLUMNS)
-        table.writerow(class4_capture_layout(data))
-    else:
-        table.writerow(MODE_COLUMNS)
-        table.writerows(mode_fields(data, mode) for mode in args.mode or range(MODE_COUNT))
 
 
 if __name__ == '__main__':
