@@ -12,6 +12,7 @@ class LevelMachine:
         self.regs = {}
         self.memory = {}
         self.instructions = 0
+        self.carry = 0
 
     def put(self, address, width, value):
         if LOAD_BASE <= address < LOAD_BASE + len(self.program):
@@ -72,16 +73,21 @@ class LevelMachine:
                 elif op == 'movw':
                     v *= 4
                 self.regs[reg] = v & MASK32
-            elif op in ('add', 'sub', 'rsb', 'and', 'or', 'mul', 'lsl', 'lsr', 'asr'):
+            elif op in ('add', 'adc', 'sub', 'rsb', 'and', 'andn', 'xor', 'or', 'mul', 'lsl', 'lsr', 'asr'):
                 a, b = self.value(reg), self.value(args[1])
-                if op == 'add':
-                    a += b
+                if op in ('add', 'adc'):
+                    a += b + (self.carry if op == 'adc' else 0)
+                    self.carry = int(a > MASK32)
                 elif op == 'sub':
                     a -= b
                 elif op == 'rsb':
                     a = b - a
                 elif op == 'and':
                     a &= b
+                elif op == 'andn':
+                    a &= ~b
+                elif op == 'xor':
+                    a ^= b
                 elif op == 'or':
                     a |= b
                 elif op == 'mul':

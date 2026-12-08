@@ -32,8 +32,10 @@ def run_selector(
     command_ring=None,
     parameter_ring=None,
     packet=None,
+    machine=None,
+    state=STATE,
 ):
-    m = LevelMachine(program, decode)
+    m = LevelMachine(program, decode) if machine is None else machine
     m.regs = {f'r{i}': 0 for i in range(14)}
     m.regs.update(sp=0x640000, lr=0)
 
@@ -88,17 +90,17 @@ def run_selector(
         assert struct.unpack_from('<HH', packet, 0x14) == (height, width)
         for i, byte in enumerate(packet):
             m.put(PACKET + i, 1, byte)
-    m.put(STATE + 0xF8, 4, 0)
-    m.regs.update(r0=PACKET - 0xC, lr=0, r13=STATE, r1=0, r2=0)
+    m.put(state + 0xF8, 4, 0)
+    m.regs.update(r0=PACKET - 0xC, lr=0, r13=state, r1=0, r2=0)
     m.run(0x1851C, 0x18584)
-    assert (m.get(STATE + 0xF8, 2), m.get(STATE + 0xFA, 2)) == (width, height)
+    assert (m.get(state + 0xF8, 2), m.get(state + 0xFA, 2)) == (width, height)
 
     # Native geometry cache comparison/copy needs explicitly initialized bytes.
     for i in range(0x48):
         m.put(CACHE + i, 1, 0)
-        if STATE + 0xD8 + i not in m.memory:
-            m.put(STATE + 0xD8 + i, 1, 0)
-    m.regs.update(r0=STATE)
+        if state + 0xD8 + i not in m.memory:
+            m.put(state + 0xD8 + i, 1, 0)
+    m.regs.update(r0=state)
     checks = m.run(0x69DB, 0x6C41, watch={0x6B39, 0x6B53, 0x6B6B})
     m.run(0x6C72, 0x6C82)
     matched = [r for pc, _, r in checks if pc == 0x6B53]
@@ -109,11 +111,11 @@ def run_selector(
     caps = struct.unpack_from('<4IHH', program, offset)
     enum = next(r['r4'] for pc, _, r in checks if pc == 0x6B6B)
     assert caps[-1] == enum
-    idc = m.get(STATE + 0x73, 1)
-    assert m.get(STATE + 0x158, 1) == idc
+    idc = m.get(state + 0x73, 1)
+    assert m.get(state + 0x158, 1) == idc
     return dict(
         visible=[width, height],
-        coded=[m.get(STATE + 0xEC, 2), m.get(STATE + 0xEE, 2)],
+        coded=[m.get(state + 0xEC, 2), m.get(state + 0xEE, 2)],
         fps_q16=fps_q16,
         parameter_mode=rc_mode,
         applied_rc_mode=m.get(RC + 0x24, 4),
