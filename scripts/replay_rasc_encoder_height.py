@@ -32,6 +32,21 @@ SOURCE_HASHES = {
 CODECS = {'H.264': ('AVC', 0x68000), 'H.265': ('HEVC', 0)}
 
 
+def read_program_region(dat):
+    with dat.open('rb') as source:
+        source.seek(PROGRAM_FILE_OFFSET)
+        region = bytes(v ^ 0xFF for v in source.read(0x100000))
+    assert sha256(region).hexdigest() == 'c23923a1e43dc775b2a976297601969dcdf9053d0bace541c92232e7646493ed'
+    return region
+
+
+def read_avc_program(dat):
+    region = read_program_region(dat)
+    _, offset = CODECS['H.264']
+    length = struct.unpack_from('<I', region, offset + 0x60)[0]
+    return region[offset : offset + length]
+
+
 def build_decoder(source, tmp):
     root = source / 'binutils'
     for name, digest in SOURCE_HASHES.items():
@@ -148,10 +163,7 @@ def main():
     args = parser.parse_args()
     segments, profile = read_segments_and_profile(args.dat)
     packets = make_frame_packets(segments, profile)
-    with args.dat.open('rb') as source:
-        source.seek(PROGRAM_FILE_OFFSET)
-        region = bytes(v ^ 0xFF for v in source.read(0x100000))
-    assert sha256(region).hexdigest() == 'c23923a1e43dc775b2a976297601969dcdf9053d0bace541c92232e7646493ed'
+    region = read_program_region(args.dat)
     results = {}
     with TemporaryDirectory() as tmp:
         disasm = build_decoder(args.rasc_src, tmp)
