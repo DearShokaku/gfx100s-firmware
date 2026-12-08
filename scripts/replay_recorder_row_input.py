@@ -27,7 +27,7 @@ STOCK_CLASS4 = 0x02736AA8
 FULL = (7936, 7764, 2912)
 
 
-def replay(segments, profile, case):
+def replay(segments, profile, case, probe=processing_input):
     full_input = case in ("A1_full_input", "A1_full_input_class4", "A1_full_input_custom_geometry")
     custom = case == "A1_full_input_custom_geometry"
     mode = 0x5E if case == "stock_5E" else 0xA1
@@ -310,7 +310,7 @@ def replay(segments, profile, case):
                 "row_bytes": rowbytes,
                 "rows": nrows,
             }
-            downstream = processing_input(
+            downstream = probe(
                 segments, bytes(cpu.mem_read(out, 0x30)), bytes(cpu.mem_read(geom, 0x120)), 0 if custom else 4
             )
             assert downstream['recc_input'] == descriptor
