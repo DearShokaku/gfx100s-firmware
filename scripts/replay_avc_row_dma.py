@@ -98,6 +98,11 @@ def allocate(m, bank, address_table, head, blocks):
 
 
 def case(program, decode, record, index, batch_slot, mode):
+    table = struct.unpack_from('<I', bytes.fromhex(record['job_payload_hex']), 0x30)[0]
+    return row_case(program, decode, table, record['mb_wh'][1], index, batch_slot, mode)
+
+
+def row_case(program, decode, table, mb_h, index, batch_slot, mode, *, finish=False):
     m = RingRun(program, decode)
     # Run the actual reset for both sets of channels. Original loop counter is
     # zero after +0xA3C4. The stored state and startup MMIO writes are native.
@@ -125,8 +130,6 @@ def case(program, decode, record, index, batch_slot, mode):
             m.put(0xFF021404 + 8 * face, 4, remain)
         m.put(0xFF021A00 + 4 * port, 4, 0)
     m.put(PORT + 4 + batch_slot * 8, 4, 0)  # the 0x2c/0x2d record-port busy bit is clear
-    _, mb_h = record['mb_wh']
-    table = struct.unpack_from('<I', bytes.fromhex(record['job_payload_hex']), 0x30)[0]
     m.put(PICTURE + 0x1C8, 4, table)
     m.put(PICTURE + 0x23C, 2, 0x5A)  # distinctive test word, unrelated to the two (address,length) pairs
     m.put(table + 4 * index, 4, 0)
@@ -135,6 +138,8 @@ def case(program, decode, record, index, batch_slot, mode):
     m.put(WORKER + 0x74, 4, PICTURE)
     m.put(WORKER + 4, 2, mb_h)
     m.regs.update(r0=WORKER, r1=index - batch_slot, sp=STACK, lr=0)
+    if finish:
+        m.regs['lr'] = LOAD_BASE + 0x2D642
     m.execute(0x2CF79, 0x2CF8D)
     m.execute(0x2D102, 0x2D137)
     if batch_slot:
@@ -189,6 +194,14 @@ def case(program, decode, record, index, batch_slot, mode):
     assert [a for _, a in calls] == [hex(b) for b in [halves[0], halves[0], halves[1], halves[1]]]
     published = m.get(table + index * 4, 4)
     assert published == blocks[1] + 0x80
+    if finish:
+        assert index == mb_h - 1 and m.decode(0x2D236)[1].split() == ['mtcr', 'r3,0xe']
+        assert m.regs['r3'] == 0
+        m.put(PICTURE + 0x1DC, 4, 0)  # picture A, no pending wake request
+        m.put(WORKER + 0x88, 1, 0)
+        m.execute(0x2D239, 0x2D642)
+        return dict(row=index, table_word=hex(table + index * 4), pointer=hex(published),
+                    return_code=m.regs['r0'])
     retired = []
     for i, b in enumerate(halves):
         head = m.get(0x660000 + 64 * i, 1)

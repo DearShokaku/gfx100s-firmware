@@ -215,7 +215,7 @@ def no_reference(m):
     return controls
 
 
-def experiment(m, info, height, words):
+def experiment(m, info, height, words, *, observe=None):
     slots = admit(m.program, m.decode, words)
     pic = m.get(CONTEXT + 0x1A8, 4)
     m.put(CORE + 0x1EC, 4, 1)
@@ -266,6 +266,8 @@ def experiment(m, info, height, words):
         carried = x.get(CONTEXT + 6, 1)
         cmd = prepare(x, group)
         cmd.update(group=group, ticket=ticket, carried=carried)
+        if observe is not None and group >= last - 3:
+            observe(group, clone(m), clone(x))
         if group in (last - 4, last - 3, last, last + 1):
             details.append(cmd)
         if group > last:

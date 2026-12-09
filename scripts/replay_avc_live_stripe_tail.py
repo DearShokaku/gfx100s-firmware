@@ -79,10 +79,11 @@ def make_worker(program, decode, picture, *, mailbox_slot):
     return m
 
 
-def run_worker(m, ticket, status, statistics, *, pause_before_tail=False):
-    m.put(SHARED + 0x109, 1, 0)  # existing picture statistics entry
-    m.put(CORE + 0x2C0, 1, 1)  # private completion queue credit
-    m.put(SHARED + 0x110, 4, (ticket - 1) & 15)
+def run_worker(m, ticket, status, statistics, *, pause_before_tail=False, retain_state=False):
+    if not retain_state:
+        m.put(SHARED + 0x109, 1, 0)  # existing picture statistics entry
+        m.put(CORE + 0x2C0, 1, 1)  # private completion queue credit
+        m.put(SHARED + 0x110, 4, (ticket - 1) & 15)
     m.put(ENGINE + 0x1C0, 4, status)
     m.put(ENGINE + 0x1A8, 4, statistics)
     before = m.get(WORKER + 0x58, 4)
