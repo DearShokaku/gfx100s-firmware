@@ -29,6 +29,7 @@ class Producer(PoolRun):
         self.block_new = False
         self.track_device = False
         self.launch_trace = []
+        self.cpu.mem_map(0xFFF7E000, 4096)
         self.resize_args = None
         for pc in (0x0005AFD8, 0x011E8DE4, 0x011E8BA8, 0x012B92F0, 0x022B7FFC, 0x022B80C8):
             self.cpu.hook_add(unicorn.UC_HOOK_CODE, self.hook, begin=pc, end=pc)
@@ -56,6 +57,8 @@ class Producer(PoolRun):
                 return
             if pc == 0x0005AF90 and self.resize_args is not None:
                 self.launch_trace.append((self.read('r0'), self.read('r1')))
+                if self.read('r0') == 0xFFF7E004:
+                    return  # Execute the native STR at 0x0005AF98 into a mapped register sink.
                 return self.ret(0)
             if pc == 0x0005AFD8:
                 assert self.read('r0') == 0xFFF7E004

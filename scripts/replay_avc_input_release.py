@@ -46,24 +46,20 @@ def shared_receiver(program, decode, host_packets):
     return m
 
 
-def consume(m):
+def run_receiver(m, start, stop, watch):
     # Reproduce uncontented lock and interrupt/control-register behavior on core 0.
     # Keep shared-memory copies, software matching and both packet writers native.
     core_reads = {0x11CE1: 'r11', 0xB220: 'r3', 0xAC0F: 'r3'}
     irq_saves = {0x11D1A: 'r3'}
     ignored_irq_writes = {0x11D2A, 0x11D8E, 0xB1FB, 0xB248, 0x6CE, 0xACA6}
     hooks = core_reads.keys() | irq_saves.keys() | ignored_irq_writes
-    stops = hooks | {0x7107}
-    start = 0x6F60
-    matches = []
+    stops = hooks | {stop}
+    trace = []
     for _ in range(150):
-        marks = m.run(start, stops - {start}, watch={0x7059, 0x7086, 0x70A8}, budget=20000)
-        for pc, _, regs in marks:
-            if pc == 0x7086:
-                matches.append((regs['r12'] - FRAME) // STEP)
+        trace.extend(m.run(start, stops - {start}, watch=watch, budget=20000))
         start = m.exit_pc
-        if start == 0x7107:
-            return matches
+        if start == stop:
+            return trace
         size, asm = m.decode(start)
         if start in core_reads:
             assert asm.startswith('mfcr')
@@ -75,6 +71,11 @@ def consume(m):
             assert asm.startswith(('mtcr', 'seti'))
         start += size
     raise RuntimeError("Input completion loop did not finish")
+
+
+def consume(m):
+    trace = run_receiver(m, 0x6F60, 0x7107, {0x7086})
+    return [(regs['r12'] - FRAME) // STEP for _, _, regs in trace]
 
 
 def packets_from(m, starts):

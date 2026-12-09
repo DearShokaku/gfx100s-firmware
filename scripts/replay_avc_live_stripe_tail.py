@@ -74,7 +74,7 @@ def make_worker(program, decode, picture, *, mailbox_slot):
     return m
 
 
-def run_worker(m, ticket, status, statistics):
+def run_worker(m, ticket, status, statistics, *, pause_before_tail=False):
     m.put(SHARED + 0x109, 1, 0)  # existing picture statistics entry
     m.put(CORE + 0x2C0, 1, 1)  # private completion queue credit
     m.put(SHARED + 0x110, 4, (ticket - 1) & 15)
@@ -85,12 +85,14 @@ def run_worker(m, ticket, status, statistics):
     start = 0x37B0C
     controls = {0x37B34, 0x11CE1, 0x11D1A, 0x11D2A, 0x11DDB, 0xA5D7}
     watched = {0x37D2D, 0x37D35, 0x37B5E, 0x37DC3, 0x37D1A}
+    if pause_before_tail:
+        controls.add(0x37D1A)
     visited = []
     for _ in range(60):
         marks = m.run(start, controls | {END}, watch=watched, budget=12000)
         visited.extend(hex(pc) for pc, _, _ in marks)
         pc = m.exit_pc
-        if pc == END:
+        if pc == END or (pause_before_tail and pc == 0x37D1A):
             break
         size, asm = m.decode(pc)
         if pc == 0x37B34:

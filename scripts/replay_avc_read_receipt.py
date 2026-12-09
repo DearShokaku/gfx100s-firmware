@@ -21,7 +21,7 @@ from replay_rasc_encoder_height import build_decoder, program_decoder, read_avc_
 from replay_stock_encoder_options import session_options
 
 
-def dispatch_receipt(program, decode, words, worker):
+def receiver_for_worker(program, decode, words, worker):
     # This master-side replay has one occupied worker entry, slot zero.
     m = shared_receiver(program, decode, words)
     m.put(FRAME + 8, 4, 0)  # controlled A picture sequence, also used for dispatch
@@ -32,6 +32,11 @@ def dispatch_receipt(program, decode, words, worker):
     for address, size in [(SHARED + 0x570, 1), (SHARED + 0xA40, 1), (SHARED + 0xA4C, 68)]:
         for i in range(size):
             m.put(address + i, 1, worker.get(address + i, 1))
+    return m
+
+
+def dispatch_receipt(program, decode, words, worker):
+    m = receiver_for_worker(program, decode, words, worker)
     matched = consume(m)
     data, notice = packets_from(m, [0, 0])
     if not matched:
