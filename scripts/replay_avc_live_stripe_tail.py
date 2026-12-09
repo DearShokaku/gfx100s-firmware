@@ -43,7 +43,7 @@ def capture_tickets(program, decode, startup, packet, seq, base):
     return end, [(sample, captured[sample['group']]) for sample in window['samples'] if sample['group']]
 
 
-def make_worker(program, decode, picture, *, mailbox_slot):
+def receive_worker(program, decode, picture, *, mailbox_slot):
     m = LevelMachine(program, decode)
     for addr, count in (
         (CORE, 0x3000),
@@ -67,6 +67,11 @@ def make_worker(program, decode, picture, *, mailbox_slot):
     m.run(0x3859D, 0x385C3)
     assert read_bytes(m, PRIVATE + 0x174, ENTRY_SIZE) == picture
     m.run(0x385E8, 0x38616)
+    return m
+
+
+def make_worker(program, decode, picture, *, mailbox_slot):
+    m = receive_worker(program, decode, picture, mailbox_slot=mailbox_slot)
     # Default refy correction follows the zero initialized in the setup routine.
     m.regs['r13'] = PRIVATE
     m.run(0xA69D, 0xA6AC)

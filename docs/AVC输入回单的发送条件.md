@@ -57,3 +57,5 @@
 ```sh
 python scripts/replay_avc_receipt_gates.py --dat GXUP0004.DAT
 ```
+
+后续实验见[条带就绪与源读](AVC条带就绪与源读.md)，其中对照了参考帧地址、统计字段和末行所在组。

@@ -40,7 +40,7 @@ def collect_processed(m, ring_slot):
     return {key: m.get(message + 12 + off, 4) for key, off in fields.items()}
 
 
-def probe(program, decode, picture, sample, seq, tick, traffic, previous):
+def probe(program, decode, picture, sample, seq, tick, traffic, previous, *, statistics=17):
     m = make_worker(program, decode, picture, mailbox_slot=seq % 2)
     # Use a ring slot made available to this worker as in run_worker; populate
     # its frame key and start time from the actual mailbox-copied worker.
@@ -63,7 +63,7 @@ def probe(program, decode, picture, sample, seq, tick, traffic, previous):
         assert amount % 8 == 0
         m.put(0xFF02B000 + off, 4, amount // 8)
     m.put(0xFF02B004, 4, tick)
-    result = run_worker(m, sample['issued_ticket'], status=1, statistics=17)
+    result = run_worker(m, sample['issued_ticket'], status=1, statistics=statistics)
     ended = result['completion_published']
     assert ended == (sample['picture_ordinal'] == 0)
     assert [m.get(raw + off, 4) for off in (12, 20)] == list(traffic)
