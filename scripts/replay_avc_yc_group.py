@@ -160,8 +160,9 @@ def configure_source(m, decode, handoff):
 
 def program_group(m, ordinal, expect_valid, *, progress_match=True, delta=0):
     # The current picture halfword must still equal the dispatcher's own write.
-    # Core group-progress bytes model scheduler availability; the source pointer,
-    # group height and enable register are written by the original firmware.
+    # Address-only control: set requested/booted cores to 0/0 to target the
+    # current group through the lookahead helper. JOB rejects zero cores.
+    # See replay_avc_src_reissue.py for the four-core command sequence.
     picture = m.get(CONTEXT + 0x1A8, 4)
     assert m.get(picture + 2, 2) == ordinal
     m.regs.update(r0=CONTEXT, sp=STACK, lr=0)
@@ -233,7 +234,7 @@ def replay(program, decode, startup, packet, seq, translate):
             )
         if idx == groups - 1:
             assert program_group(m, ordinal, False, progress_match=False) is None
-            # The caller supplies matching per-core progress on the next invocation.
+            # Restore the artificial address-only controls for the next invocation.
             m.put(SHARED + 0x4E, 1, 0)
             assert program_group(m, ordinal, False, delta=1) is None
             m.put(SHARED + 0x4E, 1, 0)

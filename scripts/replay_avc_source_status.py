@@ -149,8 +149,8 @@ def controls(m, native_group, width, height):
     followup = []
     for delta in (0, 1):
         next_group = group + delta
-        # Preserve the native job and dimensions. Only producer schedule and
-        # prefix progress are inputs to this post-poll branch.
+        # Synthetic requested/booted core counts. Zero is rejected by JOB.
+        # See replay_avc_src_reissue.py for the actual four-core lookahead.
         m.put(CONTEXT + 6, 1, 0)
         assert m.get(CONTEXT + 0x74, 4) == group
         assert m.get(job + 2, 2) == native_group['firmware_ordinal']
