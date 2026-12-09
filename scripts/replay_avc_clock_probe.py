@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 
 import unicorn
 from unicorn import arm_const as arm
-from rasc_frame_validation import LOAD_BASE
+from rasc_frame_validation import LOAD_BASE, signed
 from rasc_level_selection import LevelMachine
 from replay_movie_events import read_segments_and_profile
 from replay_rasc_encoder_height import build_decoder, program_decoder, read_avc_program
@@ -50,7 +50,9 @@ def rasc_clock_rpc(program, decode, tick):
     length = m.get(RPC + 8, 4)
     wire = bytes(m.get(RPC + i, 1) for i in range(12 + length))
     assert m.get(RPC, 4) == m.get(RPC + 4, 4) == 1
-    assert wire[12:].rstrip(b'\0') == f'0 0 Firmware status of master (core 0): clk={tick} \n'.encode()
+    assert (
+        wire[12:].rstrip(b'\0') == f'0 0 Firmware status of master (core 0): clk={signed(tick)} \n'.encode()
+    )
     # Separate path after the diagnostic and core notifications. The original
     # delay precedes an empty response packet and is not a duration estimate.
     m.run(0x466F, 0x4675)
@@ -130,12 +132,27 @@ def host_probe(segments, wire):
     # Pack a real empty request, notify the device, then deliver the master's
     # exact RASC-produced RPC into the mapped ARM view of the same shared page.
     put(0x01878EF4, TEXT)
+    # Timestamp before publishing the ring index. The doorbell is later.
+    stores = []
+
+    def track(machine, access, addr, size, value, data):
+        stores.append((machine.reg_read(arm.UC_ARM_REG_PC), addr, value))
+
+    for address in (SCRATCH + 0x5000, SCRATCH + 0x3002, JOB_REGS + 0x220, SCRATCH + 0x6000):
+        cpu.hook_add(unicorn.UC_HOOK_MEM_WRITE, track, begin=address, end=address)
     call(0x012065D0)
+    assert stores == [
+        (0x1205280, SCRATCH + 0x5000, 0x3F0),
+        (0x120531C, SCRATCH + 0x3002, 1),
+        (0x120661C, JOB_REGS + 0x220, 1),
+    ]
     assert word(SCRATCH + 0x5000) == 0x3F0 and word(JOB_REGS + 0x220) == 1
     assert b'REQ_CODE_DUMP Send' in log()
     cpu.mem_write(SCRATCH + 0x6000, wire)
     call(0x012078AC, end=0x01208604)
     text = log()
+    assert stores[3:] == [(0x12079A8, SCRATCH + 0x6000, 2), (0x12079D0, JOB_REGS + 0x220, 1)]
+    raw_counter = int(wire[12:].rstrip(b'\0').split(b'clk=')[1]) & 0xFFFFFFFF
     assert wire[12:].rstrip(b'\0') in text and word(SCRATCH + 0x6000) == 2
     # A second, public protocol path (TRACE_BUFFERS) points at an array of
     # descriptors, not bus transactions. In 2.13 the host treats it as text.
@@ -150,6 +167,11 @@ def host_probe(segments, wire):
         coredbg_address=hex(JOB_REGS + 0x2C),
         host_registers_read_by_main_dump=len(mmio),
         request_code='0x3f0',
+        request_header_store=hex(stores[0][0]),
+        request_publish_store=hex(stores[1][0]),
+        rpc_ack_store=hex(stores[3][0]),
+        rpc_ack_doorbell=hex(stores[4][0]),
+        recovered_unsigned_tick=raw_counter,
         request_doorbell='0x0120661c',
         rasc_timer_load='+0xb93f',
         rasc_counter=hex(RASC_SYS + 4),
@@ -174,12 +196,19 @@ def main():
     program = read_avc_program(args.dat)
     with TemporaryDirectory() as tmp:
         decode = program_decoder(build_decoder(args.rasc_src, tmp), program)
-        trials = [host_probe(segments, rasc_clock_rpc(program, decode, tick)) for tick in (170001, 170777)]
+        inputs = [170001, 170777, 0x7FFFFFFF, 0x80000000, 0xFFFFFFF0, 0x10]
+        trials = [host_probe(segments, rasc_clock_rpc(program, decode, tick)) for tick in inputs]
+        ticks = [t['recovered_unsigned_tick'] for t in trials]
+        assert ticks == inputs
+        # Counter arithmetic only. The fixtures are independent DUMP runs.
+        differences = [(ticks[i + 1] - ticks[i]) & 0xFFFFFFFF for i in (2, 4)]
+        assert differences == [1, 32]
     print(
         json.dumps(
             dict(
                 scope='Independent controlled timer samples, no hardware capture or alias calibration.',
                 trials=trials,
+                modular_deltas_for_sign_and_wrap_controls=differences,
                 physical_read_responses=0,
                 synchronized_camera_samples=0,
             ),
