@@ -118,7 +118,7 @@ def case(
     stats=True,
     count=1,
     current=1,
-    capacity=0x2000,
+    capacity=None,
     flag=None,
     extra=0,
     window=1,
@@ -126,7 +126,9 @@ def case(
     m = clone(base)
     # Change exactly the requested fields *after* closing the writer.
     # A capacity probe here tests packet splitting, not writer allocation.
-    if capacity != 0x2000:
+    if capacity is None:
+        capacity = m.get(SLOT + 0x14, 4)
+    else:
         m.put(SLOT + 0x14, 4, capacity)
     if flag is not None:
         m.put(SLOT + 0x10, 4, flag)
@@ -205,7 +207,7 @@ def case(
     )
 
 
-def trial(segments, profile, program, decode, session, mode):
+def trial(segments, profile, program, decode, session, mode, *, writer_close=close_output):
     frames = read_surfaces(segments, profile, mode, 2)['result']
     host = Completion(segments, frames, 'AVC')
     for idx, serial in enumerate((42, 149)):
@@ -214,7 +216,7 @@ def trial(segments, profile, program, decode, session, mode):
     words = [host.submit_records[j] for j in JOB]
     packet = struct.pack('<18I', *words[0])
     initial, record = transfer(program, decode, session, packet)
-    slot, writer = close_output(program, decode, record)
+    slot, writer = writer_close(program, decode, record)
     assert len(slot) == 52 and record['visible_wh'] == (host.width, host.height)
     assert int.from_bytes(packet[16:20], 'little') == 4
     alt = bytearray(packet)

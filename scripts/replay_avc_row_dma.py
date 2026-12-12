@@ -78,23 +78,25 @@ class RingRun(LevelMachine):
         raise ValueError('Native ring replay exceeded its control-instruction budget')
 
 
-def allocate(m, bank, address_table, head, blocks):
-    m.put(bank + 0x10, 1, 12)
+def allocate(m, bank, address_table, head, blocks, shift=12):
+    m.put(bank + 0x10, 1, shift)
     m.put(bank + 0x11, 1, 0xFF)
-    m.put(bank + 0x14, 4, 0xFFF)
+    m.put(bank + 0x14, 4, (1 << shift) - 1)
     m.put(bank + 0x20, 4, address_table)
     m.put(bank + 0x24, 4, head)
     m.put(head, 1, 0)
-    m.put(0xFF000518, 2, 2)  # free count for size class 12
+    free_count = 0xFF000500 + 2 * shift
+    m.put(free_count, 2, 2)
+    free_list = FREE + 4 * ((shift - 12) << m.get(0xFF000538, 1))
     for i, address in enumerate(blocks):
-        m.put(FREE + 4 * (1 - i), 4, address)
+        m.put(free_list + 4 * (1 - i), 4, address)
     channel = m.get(bank, 1)
     for i in range(2):
         m.regs.update(r0=bank, r1=0, r2=0, lr=LOAD_BASE + RETURN)
         m.execute(0xA21E, RETURN)
         assert m.regs['r0'] == 1 and m.get(bank + 0x18 + i * 4, 4) == blocks[i]
         assert m.get(0xFF021408 + 16 * channel, 4) == blocks[i]
-    assert m.get(bank + 8, 4) == 0x2000 and m.get(0xFF000518, 2) == 0
+    assert m.get(bank + 8, 4) == 2 << shift and m.get(free_count, 2) == 0
 
 
 def case(program, decode, record, index, batch_slot, mode):
@@ -102,7 +104,7 @@ def case(program, decode, record, index, batch_slot, mode):
     return row_case(program, decode, table, record['mb_wh'][1], index, batch_slot, mode)
 
 
-def row_case(program, decode, table, mb_h, index, batch_slot, mode, *, finish=False):
+def row_case(program, decode, table, mb_h, index, batch_slot, mode, *, finish=False, header=None, layout=None):
     m = RingRun(program, decode)
     # Run the actual reset for both sets of channels. Original loop counter is
     # zero after +0xA3C4. The stored state and startup MMIO writes are native.
@@ -113,14 +115,18 @@ def row_case(program, decode, table, mb_h, index, batch_slot, mode, *, finish=Fa
     halves = (s + 0x38, s + 0x0C)
     m.put(0xFF000514, 4, FREE)
     m.put(0xFF000538, 1, 3)
-    blocks = tuple(b + (0x100000 if mode == 'relocated' else 0) for b in BLOCKS)
+    shifts, bases = layout or ((12, 12), BLOCKS)
+    sizes = [1 << shift for shift in shifts]
+    blocks = tuple(b + (0x100000 if mode == 'relocated' else 0) for b in bases)
     for i, bank in enumerate(halves):
-        allocate(m, bank, 0x650000 + 64 * i, 0x660000 + 64 * i, blocks[2 * i : 2 * i + 2])
+        allocate(m, bank, 0x650000 + 64 * i, 0x660000 + 64 * i, blocks[2 * i : 2 * i + 2], shifts[i])
     channels = [m.get(b, 1) for b in halves]
     tags = [m.get(b + 1, 1) for b in halves]
     assert channels == [0x14 + batch_slot, 0x16 + batch_slot]
     assert tags == [0x2C + batch_slot, 0xA + batch_slot]
-    for bank, chan, port, previous, end in zip(halves, channels, tags, [0xFC0, 0xF80], [0x1080, 0x1020]):
+    starts = [sizes[0] - 0x40, sizes[1] - 0x80]
+    ends = [sizes[0] + 0x80, sizes[1] + 0x20]
+    for bank, chan, port, previous, end in zip(halves, channels, tags, starts, ends):
         m.put(bank + 4, 4, previous)
         # Each of the two channel faces reports a single current buffer, and a
         # remainder that places the producer at 'end' in its byte-addressed ring.
@@ -131,7 +137,15 @@ def row_case(program, decode, table, mb_h, index, batch_slot, mode, *, finish=Fa
         m.put(0xFF021A00 + 4 * port, 4, 0)
     m.put(PORT + 4 + batch_slot * 8, 4, 0)  # the 0x2c/0x2d record-port busy bit is clear
     m.put(PICTURE + 0x1C8, 4, table)
-    m.put(PICTURE + 0x23C, 2, 0x5A)  # distinctive test word, unrelated to the two (address,length) pairs
+    # Preserve the distinctive width control for the original ring probes.
+    if header is None:
+        m.put(PICTURE + 0x23C, 2, 0x5A)
+        header_info = dict(record_header_tag_control='0x5a')
+    else:
+        row_b, picture_23c = header
+        header_info = dict(row_b=row_b, picture_23c=picture_23c)
+        m.put(s + 0xB, 1, row_b)
+        m.put(PICTURE + 0x23C, 2, picture_23c)
     m.put(table + 4 * index, 4, 0)
     m.put(0xFF010134, 4, 0)
     m.put(0xFF010138, 4, 0)
@@ -155,11 +169,11 @@ def row_case(program, decode, table, mb_h, index, batch_slot, mode, *, finish=Fa
     transactions = [v for a, _, v in m.all_writes if a == PORT + 8 * batch_slot]
     assert len(transactions) == 10
     assert transactions[2:] == [
-        blocks[0] + 0xFC0,
+        blocks[0] + starts[0],
         0x40,
         blocks[1],
         0x80,
-        blocks[2] + 0xF80,
+        blocks[2] + starts[1],
         0x80,
         blocks[3],
         0x20,
@@ -170,7 +184,7 @@ def row_case(program, decode, table, mb_h, index, batch_slot, mode, *, finish=Fa
         m.put(0xFF021000 + 4 * (2 * channels[1] + 1), 4, 0x28)
     if mode == 'count_mismatch':
         # One different remaining-byte count on the peer face triggers delay/retry.
-        m.put(0xFF021404 + 8 * (2 * channels[0] + 1), 4, 0xF81)
+        m.put(0xFF021404 + 8 * (2 * channels[0] + 1), 4, sizes[0] - 0x80 + 1)
     if mode == 'inactive':
         for b in halves:
             m.put(b + 0x12, 1, 1)
@@ -215,7 +229,7 @@ def row_case(program, decode, table, mb_h, index, batch_slot, mode, *, finish=Fa
         ring_channels=channels,
         ring_ports=tags,
         intermediate_blocks=list(map(hex, blocks)),
-        record_header_tag_control='0x5a',
+        **header_info,
         trf_port=hex(PORT + batch_slot * 8),
         record_words=[hex(x) for x in transactions],
         final_call_sites=calls,

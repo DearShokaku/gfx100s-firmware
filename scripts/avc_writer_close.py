@@ -27,14 +27,15 @@ COUNT = 0xFF021A24
 PREFIX = 0xFF021400
 
 
-def allocate(m):
+def allocate(m, capacity=8192):
     # Resume the successful branch after SPS/PPS have been handled. Give
-    # the original allocator a single empty 8192-byte host output buffer.
+    # the original allocator a single empty host output buffer.
     for base, length in ((WRITER + 4, 40), (SLOT, 52)):
         for i in range(length):
             m.put(base + i, 1, 0)
     m.put(SLOT, 4, JOB[0])
-    m.put(SLOT + 0x14, 4, 8192)
+    assert capacity in (8192, 0x40000)
+    m.put(SLOT + 0x14, 4, capacity)
     m.put(SLOT + 0x20, 4, 0x1000)
     m.put(0xFF000AEC, 1, 1)
     m.put(0xFF000AED, 1, 0)
@@ -46,12 +47,12 @@ def allocate(m):
     m.run(0x13D76, 0x13A05)
     assert m.decode(0x13A05)[1].startswith('mtcr')
     m.run(0x13A08, 0x13D83)
-    assert m.get(WRITER + 0x18, 4) == 8192 and m.get(WRITER + 0x28, 4) == SLOT
+    assert m.get(WRITER + 0x18, 4) == capacity and m.get(WRITER + 0x28, 4) == SLOT
     assert m.get(WRITER + 0x74, 4) == m.get(SLOT + 0x10, 4) == 0x430
     assert m.get(SLOT + 8, 8) == JOB[0] and m.get(SLOT + 0x30, 1) == 0
     assert [m.get(WRITER + 4 + i, 1) for i in (0, 1, 6)] == [6, 9, 16]
     command = [m.get(COMMAND + 4 * i, 4) for i in range(4)]
-    assert command == [9, 0x3001FFC, 0x1004, 0x1001FFC]
+    assert command == [9, 0x3000000 | (capacity - 4), 0x1004, 0x1000000 | (capacity - 4)]
     return list(map(hex, command))
 
 
@@ -68,6 +69,13 @@ def close_output(program, decode, record):
     # As in replay_avc_slice_writer, resume after the unmodeled row
     # backend. Take CR B8.bit14 set after first checking its wait branch.
     end = finish_gate(m, idx, stop)
+    return close_tail(m, cmd, end)
+
+
+def close_tail(m, cmd, end):
+    """Resume at +13CD1. Inject samples giving 1600 bytes for either allocation."""
+    residual = m.get(WRITER + 0x18, 4) - 1600
+    assert residual in (6592, 0x40000 - 1600)
     assert m.regs['lr'] == LOAD_BASE + 0x145A7 and m.regs['r1'] == 1
     assert m.get(SLOT + 0x30, 1) == 0
     m.run(0x13CD1, 0x13CE3)
@@ -88,14 +96,14 @@ def close_output(program, decode, record):
     # residuals, then equal nonzero residuals. No bus traffic is modeled.
     m.put(STATUS, 4, 0x20)
     m.put(STATUS + 4, 4, 0x20)
-    m.put(COMMAND + 4, 4, 0x3000000 | 6588)
-    m.put(COMMAND + 12, 4, 0x1000000 | 6592)
+    m.put(COMMAND + 4, 4, 0x3000000 | (residual - 4))
+    m.put(COMMAND + 12, 4, 0x1000000 | residual)
     m.put(COUNT, 4, 4)
     for count in (3, 5):
         x = clone(m)
         x.put(COUNT, 4, count)
         x.run(0x1390E, 0x13AF5)
-        assert (x.regs['r0'], x.regs['r2']) == (6588 + count, 6592)
+        assert (x.regs['r0'], x.regs['r2']) == ((residual - 4) + count, residual)
         assert x.get(SLOT + 0x30, 1) == 0
     x = clone(m)
     x.put(STATUS + 4, 4, 0x28)
@@ -104,7 +112,7 @@ def close_output(program, decode, record):
     x.run(0x13B4A, 0x13B44)
     assert x.get(SLOT + 0x30, 1) == 0
     m.run(0x1390E, 0x13B4D)
-    assert m.regs['r0'] == m.regs['r2'] == 6592
+    assert m.regs['r0'] == m.regs['r2'] == residual
     m.run(0x13B4D, 0x13BC5)
     assert m.decode(0x13BC5)[1].startswith('mtcr')
     assert m.get(WRITER + 0x18, 4) == 1600
@@ -135,8 +143,8 @@ def close_output(program, decode, record):
         row=end,
         output_dma=cmd,
         flag=hex(m.get(SLOT + 0x10, 4)),
-        controlled_residual_pair=[6588 + 4, 6592],
-        retry_first_residual=[6591, 6593],
+        controlled_residual_pair=[residual, residual],
+        retry_first_residual=[residual - 1, residual + 1],
         prefix_dma=list(map(hex, prefix)),
         length_prefix_word=1596,
         output_bytes=1600,

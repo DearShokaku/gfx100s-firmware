@@ -60,3 +60,5 @@ python scripts/replay_avc_slice_profile.py --dat GXUP0004.DAT --rasc-src third_p
 ```
 
 后续已在原厂 SOC_VDMA 的源组寄存器中对上末组、作业和两块 YC 的地址，并追到下代写端的启动命令。[AVC 末组源地址与同槽复用](AVC末组源地址与同槽复用.md)
+
+后续[末行编码与 B8 状态](AVC末行编码与B8状态.md)接回续行分支，使用 240 和 243 列的行记录核对容量、HMVPRED 及 B8 等待。
