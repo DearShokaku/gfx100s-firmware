@@ -343,10 +343,11 @@ def output_wake(m, reason):
     return 0x37AC1
 
 
-def run_pair(q, g, lanes, stall):
+def scan_pair(q, g, lanes, stall, *, on_dbl_wait=None, initial=None, row_source=None):
+    """Stop before retiring the predecessor. Optionally run a peer during the DBL wait."""
     events = sorted((e for lane in lanes for e in lane), key=lambda e: e["order"])
-    m, n = begin(q, g)
-    t, _ = prepare(worker(q, g))
+    m, n = begin(q, g) if initial is None else initial
+    t, _ = prepare(worker(q, g) if row_source is None else row_source)
     tg = t.get
     values = iter(word for e in events for word in e['words'])
     markers = iter([0, 0] + [e['marker'] for e in events] + [0])
@@ -410,6 +411,8 @@ def run_pair(q, g, lanes, stall):
             if xp == 0x37A7D:
                 assert m.regs["r1"] == 11 and stall and link.before
                 stat['out_dbl_ldr'] += 1
+                if on_dbl_wait is not None:
+                    on_dbl_wait(m, link)
                 xp = output_wake(m, 11)
                 continue
             if xp == 0x37E7F:
@@ -433,10 +436,17 @@ def run_pair(q, g, lanes, stall):
     assert [tg(a, 2) for a in (ME, ROW, FLUSH, READY, ISSUED)] == [n, n, n, n, n + 16]
     row = link.check(events, n)
     del t.get, t.put, m.get, m.put
-    m.put(CORE + 0x2C0, 1, t.get(CORE + 0x2C0, 1))
+    # Preserve the shared view for any subsequent service inside a
+    # retirement wait, including the column counters used by +377AD.
+    m.memory.update((a, v) for a, v in t.memory.items() if shared(a))
     assert len(probes) == (0 if stall else len(lanes))
     assert stat['out_dbl_ldr'] == int(stall)
-    return dict(**row, waits=stat, isolated_controls=probes, empty_mailbox=tail(m, g))
+    return m, dict(**row, waits=stat, isolated_controls=probes)
+
+
+def run_pair(q, g, lanes, stall):
+    m, row = scan_pair(q, g, lanes, stall)
+    return dict(**row, empty_mailbox=tail(m, g))
 
 
 def test(q, g):
