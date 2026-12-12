@@ -201,7 +201,7 @@ def stall(snapshot, i):
 WATCH = {0x29E91, 0x29DEA, 0x29E32, 0x2A629, 0x2A020, 0x2A7FF, 0x29EAC, 0x2B955, 0x29A3B, 0x29DB7, 0x29DFC}
 
 
-def finish_worker(snapshot, g):
+def restore_caller(snapshot):
     m = clone(snapshot)
     # Restore the outer function's original return address/register frame
     # at a separate stack offset. Keep the actual last column's data intact.
@@ -210,6 +210,12 @@ def finish_worker(snapshot, g):
     m.run(0x97E6, 0x9807)
     m.run(0x9850, 0x2B2C4)
     assert m.regs['r8'] == pic
+    return m
+
+
+def drain_worker(m, g):
+    """No more work assigned to this core. Stop immediately before ME_IDLE."""
+    pic = m.get(C + 0x1A8, 4)
     ptr = m.get(C + 0xF8, 4) + 4
     assert ptr == 0xFF000118 + 24 * (g & 15)
     rec = C + 0x1B0 + 44 * m.get(C + 9, 1)
@@ -260,6 +266,12 @@ def finish_worker(snapshot, g):
         assert [pc for pc, _, _ in hits] == [0x2AE70] * (remaining - 4) + [0x2AEB7]
     else:
         assert samples[0] == samples[-1] and not stores
+    return dict(progress_address=hex(ptr), count_and_plus4=samples, writes=stores, rbuf_flush_xy=flush_xy)
+
+
+def finish_worker(snapshot, g):
+    m = restore_caller(snapshot)
+    result = drain_worker(m, g)
     # Prove which bits the caller tests. No hardware relationship among
     # ME, VDMA, and REF samples is implied by these counterfactual controls.
     for status in range(8):
@@ -304,17 +316,14 @@ def finish_worker(snapshot, g):
     assert reads == [ME + 0x2C] * 3 + [ENGINE + 0x0C]
     del m.get
     return dict(
-        progress_address=hex(ptr),
-        count_and_plus4=samples,
-        writes=stores,
-        rbuf_flush_xy=flush_xy,
+        **result,
         me_idle_xy=xy,
         me_idle_pass_low3=[4, 5, 6, 7],
         recheck_reads=[hex(a) for a in reads],
     )
 
 
-def columns(before, after, g, width, height, early=False, seed=0):
+def columns(before, after, g, width, height, early=False, seed=0, *, observe=None):
     m = start(before, after)
     n = m.get(C + 0xFE, 2) + 1
     assert n == (width + 31) // 32 and m.get(C + 0x107, 1) == 1
@@ -340,6 +349,8 @@ def columns(before, after, g, width, height, early=False, seed=0):
         assert m.get(CUR, 4) == enc(seed + i)
         if i == n - 1:
             assert m.get(ENGINE + 0x40, 4) == (0x1003 if early else 0x1007)
+            if observe is not None:
+                observe('last', m)
             expected, xy = stall(m, seed + i)
         hits = m.run(0x2BC32, 0x2BAF2, watch=WATCH)
         coords = [(r['r2'], r['r0']) for pc, _, r in hits if pc == 0x2A020]
@@ -387,6 +398,8 @@ def columns(before, after, g, width, height, early=False, seed=0):
         m.run(0x2BC80, 0x2BCC7)
     del m.get
     assert m.exit_pc == 0x2BCC7 and reads == ([] if early else [ENGINE + 0x40] * 3), reads
+    if observe is not None:
+        observe('tail', m)
     return dict(
         group=g,
         worker=finish_worker(m, g),

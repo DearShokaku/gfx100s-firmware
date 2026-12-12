@@ -144,7 +144,10 @@ def configure_source(m, decode, handoff):
     # Resume the successful dispatch at the original caller. Execute the geometry
     # section of +0x8320; resume after its other setup to replay all of +0x8C90.
     m.regs['r6'] = LOAD_BASE + 0x40624
-    m.run(0x9834, 0x83C0)
+    # Include the two alternating 44-byte ME records and their distinct
+    # initial selectors. +28C7C toggles both for each incoming group.
+    m.run(0x9834, 0x843A)
+    assert [m.get(CONTEXT + i, 1) for i in (9, 10, 11)] == [0, 1, 0]
     m.regs.update(sp=STACK, r11=CONTEXT, r9=m.get(CONTEXT + 0x1A8, 4))
     m.run(0x9849, 0x8D6E)
     assert decode(0x8D6E)[1].split() == ['sexth', 'r4']

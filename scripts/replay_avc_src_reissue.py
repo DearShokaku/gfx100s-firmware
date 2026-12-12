@@ -158,6 +158,9 @@ def prepare(m, group):
     path = run(m, 0x2B2A0, {0x2BCC2, 0x2B448})
     assert m.get(CONTEXT + 0x74, 4) == group
     if m.exit_pc == 0x2BCC2:
+        # This isolated issue replay assumes the preceding ME record has
+        # drained. replay_avc_me_idle.py tests the actual producer and wait.
+        m.put(m.get(CONTEXT + 0xF4, 4) + 4, 4, 0xFFFFFFFF)
         m.put(CORE + 0x1F6, 2, m.get(CORE + 0x1F4, 2))
         path += run(m, 0x2BCC2, 0x2B297)
         path += run(m, 0x2B29A, 0x2BCC7)

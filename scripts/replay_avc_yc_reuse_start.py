@@ -121,7 +121,7 @@ def setup(segments, profile, compact):
     return prod, frames, source_images
 
 
-def next_generation(prod, host, frames, source_images, idx, serial):
+def next_generation(prod, host, frames, source_images, idx, serial, *, complete=None):
     address = YC[idx]
     prod.block_new = True
     prod.track_device = True
@@ -146,12 +146,16 @@ def next_generation(prod, host, frames, source_images, idx, serial):
     waiting_task = prod.task
     assert host.get(RING + 0x90 * idx + 0x18, 'Q') == (address,)
     assert host.get(JOB[idx] + 0xC8E8, 'I') == (serial,)
-    (reply,) = host.feed(0x7D6, idx, flag=0x10)
-    host.finish(reply, JOB[idx], True)
-    host.call(0x023441EC, 0x02344200, r5=JOB[idx])
-    host.call(0x02332BEC, r0=JOB[idx], r1=0x20)
-    assert len(host.free_requests) == idx
-    host.call(0x02332BEC, r0=JOB[idx], r1=0x40)
+    if complete is None:
+        (reply,) = host.feed(0x7D6, idx, flag=0x10)
+        host.finish(reply, JOB[idx], True)
+        host.call(0x023441EC, 0x02344200, r5=JOB[idx])
+        host.call(0x02332BEC, r0=JOB[idx], r1=0x20)
+        assert len(host.free_requests) == idx
+        host.call(0x02332BEC, r0=JOB[idx], r1=0x40)
+    else:
+        # Deliver an independently generated output packet to the suspended job.
+        complete(host)
     assert host.free_requests[-1] == JOB[idx] + 0x7900
     assert host.released_image == bytes.fromhex(frames[idx]['encoder_pool_holder_hex'])
 

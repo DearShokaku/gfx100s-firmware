@@ -60,14 +60,16 @@ def sample_wait(m, reason, peek, resume=None):
     m.run(0x28D0A, {0x28D42, 0x28D61})
     assert peek(RECORD + 8, 1) == reason and peek(RECORD, 4) == 0x654321
     coords = [peek(RECORD + off, 2) for off in (4, 6)]
-    if reason in (0x10, 0x14, 0x15):
+    if reason in (0xB, 0x10, 0x13, 0x14, 0x15):
         assert m.exit_pc == 0x28D42 and m.regs['r4'] == 0
         assert m.decode(0x28D42)[1].split() == ['mtcr', 'r4,0xe']
         assert m.decode(0x28D45)[1] == 'wait'
         # Resume as if woken. No assertion about which interrupt did so.
         m.run(0x28D47, 0x28D50)
     else:
-        assert m.exit_pc == 0x28D61 and m.regs['r4'] == {6: 2501, 8: 126, 0x17: 126}[reason]
+        assert (
+            m.exit_pc == 0x28D61 and m.regs['r4'] == {6: 2501, 8: 126, 0xC: 126, 0x17: 126, 0x18: 26}[reason]
+        )
         m.run(0x28D61, 0x28D50)
     assert peek(RECORD, 4) == peek(RECORD + 8, 1) == 0
     assert m.decode(0x28D50)[1].split() == ['mfcr', 'r2,0x10']
@@ -147,10 +149,14 @@ def reason_name(snapshot, reason):
         == {
             6: 'REFFRAME',
             8: 'JOB',
+            0xB: 'PIPEDRAIN',
+            0xC: 'ROWBUF',
             0x10: 'VDMASRC',
+            0x13: 'AREQ',
             0x14: 'ME_IDLE',
             0x15: 'VDMA_STRIPE',
             0x17: 'RBUF_FLUSH',
+            0x18: 'END_FRAME',
         }[reason]
     )
     return label
