@@ -45,7 +45,7 @@ def set_target(run, target):
             run.put(p, "I", value)
 
 
-def inputs(segments, profile, stock):
+def inputs(segments, profile, stock, *, extra_slot_bytes=0):
     samples = []
 
     def capture(segs, source, geometry, mode_class):
@@ -63,6 +63,7 @@ def inputs(segments, profile, stock):
         profile,
         "stock_5E" if stock else "A1_full_input_custom_geometry",
         probe=capture,
+        extra_slot_bytes=extra_slot_bytes,
     )
     assert len(samples) == 2 and all(s[2] == (4 if stock else 0) for s in samples)
     return samples

@@ -61,3 +61,7 @@ python scripts/replay_job_contexts.py --dat inputs/GXUP0004.DAT
 python scripts/replay_recc_sequence.py --dat inputs/GXUP0004.DAT
 python scripts/replay_recc_timing.py --dat inputs/GXUP0004.DAT
 ```
+
+## 后续核验
+
+[机内录像 ISP 分段与工作区](机内录像ISP分段与工作区.md)补跑了 `0x129A` 准备流程。原厂 `0x5E` 机内作业两段为 1112、1092 行，无需套用精简 RAW 作业的额外 12 行。全高合成槽还需要独立预留校正工作区。

@@ -27,7 +27,12 @@ STOCK_CLASS4 = 0x02736AA8
 FULL = (7936, 7764, 2912)
 
 
-def replay(segments, profile, case, probe=processing_input):
+def replay(segments, profile, case, probe=processing_input, *, extra_slot_bytes=0):
+    """Optionally reserve a tail for the ISP in the two synthetic A1 regions."""
+    if extra_slot_bytes < 0 or extra_slot_bytes + FULL[0] * FULL[2] > 0x2000000:
+        raise ValueError("Overlapping synthetic slot reservations")
+    if extra_slot_bytes and case != "A1_full_input_custom_geometry":
+        raise ValueError("Extra storage requires the custom full-height pair")
     full_input = case in ("A1_full_input", "A1_full_input_class4", "A1_full_input_custom_geometry")
     custom = case == "A1_full_input_custom_geometry"
     mode = 0x5E if case == "stock_5E" else 0xA1
@@ -122,9 +127,10 @@ def replay(segments, profile, case, probe=processing_input):
         put(0x02734DA0 + (3 * 0x21 + 0x19) * 8, "H", 2)
         put(0x02734DA4 + (3 * 0x21 + 0x19) * 8, "I", records)
         put(bank + 0x400, "I", 2)
+        reserved = FULL[0] * FULL[2] + extra_slot_bytes
         for index, address in enumerate((0x60000000, 0x62000000)):
-            put(bank + 16 * index, "QI", address, FULL[0] * FULL[2])
-            put(records + index * 48 + 0x10, "QI", address, FULL[0] * FULL[2])
+            put(bank + 16 * index, "QI", address, reserved)
+            put(records + index * 48 + 0x10, "QI", address, reserved)
         assert get(0x0275B5AC, "8I") == tuple([0] * 8)
         put(0x0275B5AC + 16, "4I", 0, 0, 2912, 3882)
     call(0x024D0564, r0=bank, r1=mode)
