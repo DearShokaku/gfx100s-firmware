@@ -315,7 +315,7 @@ class Switch:
         assert not self.bus and not self.batches
         return selected
 
-    def start(self, record, replace, normal=True):
+    def start(self, record, replace, normal=True, *, a1_record_state=4):
         previous = self.get(DRIVER, "B")[0]
         self.clear()
         mode, scene, column = self.select(record, replace)
@@ -353,7 +353,9 @@ class Switch:
             assert not self.bus and not self.batches
             result["fresh_program"] = None
             return result
-        assert state == (4 if mode == 0xA1 else 3)
+        # A synthetic A1 movie row can arm the RAW path (3) instead of state 4.
+        expected_a1 = a1_record_state if record else 4
+        assert state == (expected_a1 if mode == 0xA1 else 3)
         assert self.get(DRIVER, "BB") == (mode, previous)
         assert self.get(0x0337A698, "IHBBII") == (2397, 1, 2, 0, 1001, 24000)
         cursor = iter(self.trace)
