@@ -76,10 +76,14 @@ PROBES = (
 
 
 class Card(Scaler):
-    def __init__(self, segments, profile, sample, move, split):
+    def __init__(
+        self, segments, profile, sample, move, split, *, window=None, slot_bytes=None
+    ):
         self.custom = sample[2] == 0
         self.move, self.split = move, split
         self.window, self.target = (FULL, TARGET) if self.custom else (STOCK, UHD)
+        if window is not None:
+            self.window = window
         super().__init__(
             segments, profile, sample, self.window, self.target, POOL_PITCH
         )
@@ -92,13 +96,24 @@ class Card(Scaler):
         self.cpu.mem_map(0x75000000, 0x200000)
         self.put(CTX + 0x4088, "I", 0x75000000)
         self.put(JOB + 0x2AF8, "I", 0)
-        if self.custom:
+        if slot_bytes is not None:
+            # Preconfigured outer-frame tests supply their own geometry and allocation.
+            if (
+                not self.custom
+                or move
+                or not 0 < slot_bytes <= SLOTS[1] - SLOTS[0]
+                or slot_bytes % 4096
+            ):
+                raise ValueError("Invalid custom slot reservation")
+        elif self.custom:
             assert self.get(PRIVATE + 0x88, "II") == (3968, 2340)
             if move:
                 self.put(PRIVATE + 0x8C, "I", HEIGHT)
         self.capacity = (
             (IMAGE + (EXTRA if move else 0)) if self.custom else STOCK_CAPACITY
         )
+        if slot_bytes is not None:
+            self.capacity = slot_bytes
         for slot in SLOTS if self.custom else STOCK_SLOTS:
             self.cpu.mem_map(slot, self.capacity)
             self.cpu.hook_add(

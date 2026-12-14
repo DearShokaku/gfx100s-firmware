@@ -84,3 +84,7 @@ python scripts/replay_isp_card.py --dat GXUP0004.DAT
 python scripts/replay_isp_workspace_reuse.py --dat GXUP0004.DAT
 python -m unittest discover -s tests -p test_isp_slot_checks.py
 ```
+
+## 后续核验
+
+[全高 RAW 外框与 ISP 取行](全高RAW外框与ISP取行.md)比较了三种存储起点。原厂诊断程序默认累加 2956 行。录像事件即使写出 1456 + 1456，也不能替代 ISP 分段配置。按静态矩形偏移源首址时，还需单独检查描述符末端的 32 字节。
