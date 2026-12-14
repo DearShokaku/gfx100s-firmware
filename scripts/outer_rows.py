@@ -58,7 +58,8 @@ def project(rows, address_offset, starts, window, *, pitch=PITCH):
 
 def marked(frame, y, *, pitch=PITCH):
     """Preserve column labels and identify the frame and outer row at both edges."""
-    if not 1 <= frame <= 3 or not 0 <= y < OUTER:
+    # High nibble identifies one of up to 15 nonzero frame tags.
+    if not 1 <= frame <= 15 or not 0 <= y < OUTER:
         raise ValueError("Bad frame or line")
     if pitch not in (PITCH, 8192):
         raise ValueError("Invalid pitch")

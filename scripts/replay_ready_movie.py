@@ -53,6 +53,8 @@ def trial(
     proposal=None,
     cycle=False,
     limit_events=False,
+    consumer=None,
+    rotations=1,
 ):
     u, put, get, read, run = setup(segments, profile, mode)
     bank = BANK_TABLE
@@ -263,7 +265,7 @@ def trial(
         assert get(ev + 0x78, "I") == (ev + 0xFD0,)
         task = 0x4F
         attachment = RAM + 0x10000
-        tag = bytes([0xC0 + i]) * 0x838
+        tag = bytes([0xC0 + sequence]) * 0x838
         u.mem_write(attachment + 0x60, tag)
         run(0x024D8338, R0=2, R1=attachment, R2=0x02404188)
         assert get(B + 0x5F4, "B") == (3,)
@@ -300,7 +302,14 @@ def trial(
         )
         put(MSG, "H", msg)
         u.mem_write(MSG + 16, bytes(u.mem_read(payload, size)))
-        run(0x0232DF88, 0x0232E048, R0=CTX, R1=MSG, R2=0)
+        # An optional consumer resumes the conversion after the receiver
+        # has initialized its temporary descriptor. Keep that stack intact.
+        if consumer is None:
+            run(0x0232DF88, 0x0232E048, R0=CTX, R1=MSG, R2=0)
+        else:
+            if sequence == 0:
+                consumer.install(u)
+            run(0x0232DF88, 0x0232E058, R0=CTX, R1=MSG, R2=0, SP=RAM + 0x4C000)
         frameptr = read(11)
         assert u.mem_read(ev + 0xFD0 + 0x2B0, 0x838) == tag
         assert get(CTX + 0x7A04, "I")[0] == i
@@ -317,10 +326,15 @@ def trial(
             mode_class=cls,
             isp=pair,
         )
-        return body, region
+        release = None
+        if consumer is not None:
+            release = consumer.process(u, run, put, get, ev, frameptr, result)
+        return body, region, release
 
     run(0x024D360C)
-    for i in range(count if cycle else 1):
+    assert rotations in (1, 2) and (cycle or rotations == 1)
+    for sequence in range(count * rotations if cycle else 1):
+        i = sequence % count
         assert state(i) == (3, 0, 0), (i, state(i))
         nxt = (i + 1) % count
         ev = holder(i)
@@ -353,8 +367,8 @@ def trial(
             break
         assert 0 < span <= remaining
         result["next_registers"] = [hex(port[0x80]), hex(port[0x84])]
-        body, region = forward(i, ev, addr, pitch, result)
-        if i == 0:
+        body, region, release = forward(i, ev, addr, pitch, result)
+        if sequence == 0:
             first_body = body
         if proposal:
             base, size = proposal["regions"][i]
@@ -368,15 +382,18 @@ def trial(
         run(0x024D360C)
         assert state(i) == (4, 0x10, 1)
         task = 0x20
-        run(0x023392AC, 0x012B6C9C, R9=CTX)
-        msg, _, dst, size, payload = get(read(1), "HBBII")
-        assert (read(0), msg, dst, size, get(payload, "I")[0]) == (
-            0x4F,
-            0x158F,
-            0x4F,
-            4,
-            i,
-        )
+        if consumer is None:
+            run(0x023392AC, 0x012B6C9C, R9=CTX)
+            msg, _, dst, size, payload = get(read(1), "HBBII")
+            assert read(0) == 0x4F
+        else:
+            # Forward the actual worker release across the two CPU contexts.
+            msg, src, dst, body = release
+            size = len(body)
+            payload = RAM + 0x38900
+            put(payload - 12, "HBBII", msg, src, dst, size, payload)
+            u.mem_write(payload, body)
+        assert (msg, dst, size, get(payload, "I")[0]) == (0x158F, 0x4F, 4, i)
         put(0x035059BC, "I", payload - 16)
         run(0x024B8B44, 0x024D36E8, R0=0x028DF924, R1=6, R2=msg)
         assert read(0) == i

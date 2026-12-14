@@ -77,7 +77,16 @@ PROBES = (
 
 class Card(Scaler):
     def __init__(
-        self, segments, profile, sample, move, split, *, window=None, slot_bytes=None
+        self,
+        segments,
+        profile,
+        sample,
+        move,
+        split,
+        *,
+        window=None,
+        slot_bytes=None,
+        map_slots=True,
     ):
         self.custom = sample[2] == 0
         self.move, self.split = move, split
@@ -114,14 +123,9 @@ class Card(Scaler):
         )
         if slot_bytes is not None:
             self.capacity = slot_bytes
-        for slot in SLOTS if self.custom else STOCK_SLOTS:
-            self.cpu.mem_map(slot, self.capacity)
-            self.cpu.hook_add(
-                unicorn.UC_HOOK_MEM_WRITE,
-                self.raw_write,
-                begin=slot,
-                end=slot + self.capacity - 1,
-            )
+        if map_slots:
+            for slot in SLOTS if self.custom else STOCK_SLOTS:
+                self.map_slot(slot)
         self.stubs.update(SERVICES)
         for pc in SERVICES + PROBES:
             self.cpu.hook_add(unicorn.UC_HOOK_CODE, self.device, begin=pc, end=pc)
@@ -130,6 +134,15 @@ class Card(Scaler):
         )
         self.cpu.hook_add(
             unicorn.UC_HOOK_MEM_WRITE, self.start_write, begin=MMIO, end=MMIO + 0x97
+        )
+
+    def map_slot(self, slot):
+        self.cpu.mem_map(slot, self.capacity)
+        self.cpu.hook_add(
+            unicorn.UC_HOOK_MEM_WRITE,
+            self.raw_write,
+            begin=slot,
+            end=slot + self.capacity - 1,
         )
 
     def metadata(self):
