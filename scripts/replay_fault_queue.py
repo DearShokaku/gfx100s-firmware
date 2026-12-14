@@ -124,12 +124,12 @@ class Receiver:
         m.cpu.mem_write(MAIL + 16, bytes(body))
         self.run(0x023AADB4, stop, r5=MAIL, r6=0xFFFFFFFF, r7=MAIL + 16)
 
-    def accept(self, packet):
+    def accept(self, packet, *, limit=2):
         m = self.m
         u = m.cpu
         assert packet[:3] == (0x14DE, 0x4F, 0x4A) and len(packet[3]) == 8
         i, code = struct.unpack_from("<IB", packet[3])
-        assert i in (0, 1) and code == 0
+        assert i < limit <= m.count and code == 0
         u.ctl_flush_tb()
         self.send(*packet, 0x012B6C9C)
         msg, src, dst, n, ptr = m.get(u.reg_read(R0 + 1), "HBBII")

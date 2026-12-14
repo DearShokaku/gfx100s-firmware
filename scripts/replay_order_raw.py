@@ -77,7 +77,12 @@ class RawSwitch(Switch):
         assert cpu.reg_read(PC) == 0x02508D2C and size == 1 and value == self.mode
         self.events.append(f"cache_{value:#x}")
 
+    # Optional service selector for replays that provide the kernel objects.
+    native_service = None
+
     def hook(self, cpu, pc, size, data):
+        if self.native_service is not None and self.native_service(pc):
+            return
         super().hook(cpu, pc, size, data)
         if not hasattr(self, "events"):
             return
