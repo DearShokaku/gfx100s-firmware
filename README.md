@@ -107,3 +107,5 @@ python scripts/package.py
 两段 ISP 等待、设备状态轮询和旧回单对下一轮占用的影响见[ISP 双段完成与跨轮归还](docs/ISP双段完成与跨轮归还.md)。
 
 录像任务积压、IIFP 同址提交和 ISP 状态位的对照见[录像任务阻塞与 RAW 复用](docs/录像任务阻塞与RAW复用.md)。
+
+IIFP 输入输出方向、统计分组和 ISP 两段启动前的参数表覆盖见[IIFP 地址与同槽参数表](docs/IIFP地址与同槽参数表.md)。

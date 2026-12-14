@@ -36,6 +36,8 @@ IRQ = {0x22: 0x021E2DA4, 0x24: 0x021E922C}
 
 
 class Stream(Jobs, Dispatch):
+    defer_first_irq = False
+
     def __init__(self, fw, mode):
         super().__init__(fw, mode)
         self.install_jobs()
@@ -208,7 +210,7 @@ class Stream(Jobs, Dispatch):
         waiting = None
         if 0x24 in self.saved:
             waiting = self.saved[0x24][2]
-            assert waiting == JOBS and m.get(COUNTER) == (1,)
+            assert waiting == JOBS and m.get(COUNTER) == (len(self.starts) - 1,)
             assert m.get(CALLBACK) == (0x022B6CD0,)
             assert self.waiter(0x24) == self.tcb(0x24) + 0x124
         self.commands.append(
@@ -246,6 +248,10 @@ class Stream(Jobs, Dispatch):
             return Mailbox.code(self, u, pc, n, data)
         return super().code(u, pc, n, data)
 
+    def expects_iifp(self):
+        """Which task-0x22 exit to verify, without controlling its guest branch."""
+        return self.m.model
+
     def worker(self, t):
         m = self.m
         u = m.cpu
@@ -262,7 +268,7 @@ class Stream(Jobs, Dispatch):
         blocks = (
             t == 0x24
             or (t == 0x23 and self.usage(27)[0] == 8)
-            or (t == 0x22 and m.model)
+            or (t == 0x22 and self.expects_iifp())
         )
         stop = SLEEP if blocks else (0x023392B8 if t == 0x26 else LOOP)
         u.emu_start(RECEIVE, stop, count=2500000)
@@ -277,7 +283,7 @@ class Stream(Jobs, Dispatch):
             m.put(0x5BB10, "I", 0)
             m.put(0x5B5EC, "2I", 0, 1)
         u.context_restore(saved)
-        if t == 0x22 and m.model:
+        if t == 0x22 and self.expects_iifp():
             raw = m.get(self.context + 0x40, "Q")[0]
             assert m.get(IIFP + 0x18, "Q") == (raw,) and m.get(0x029545D8) == (
                 0x022B6C68,
@@ -289,14 +295,19 @@ class Stream(Jobs, Dispatch):
                     registers=[hex(x) for x in m.get(IIFP + 0x4C, "3I")],
                 )
             )
-        if t == 0x24:
-            assert len(self.starts) == 1 and m.get(COUNTER) == (0,)
-            m.put(0x5BA98, "I", 1)
-            m.call(IRQ[t])
-            m.put(0x5BA98, "I", 0)
-            assert m.get(COUNTER) == (1,) and m.get(CALLBACK) == (0x022B6CD0,)
-            assert self.waiter(t) == self.tcb(t) + 0x124 and len(self.starts) == 2
+        if t == 0x24 and not self.defer_first_irq:
+            self.start_second_segment()
         self.in_video = False
+
+    def start_second_segment(self):
+        m = self.m
+        t = 0x24
+        assert m.task == t and len(self.starts) == 1 and m.get(COUNTER) == (0,)
+        m.put(0x5BA98, "I", 1)
+        m.call(IRQ[t])
+        m.put(0x5BA98, "I", 0)
+        assert m.get(COUNTER) == (1,) and m.get(CALLBACK) == (0x022B6CD0,)
+        assert self.waiter(t) == self.tcb(t) + 0x124 and len(self.starts) == 2
 
     def wakeup(self, t):
         m = self.m
