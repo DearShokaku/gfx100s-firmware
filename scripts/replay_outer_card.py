@@ -45,14 +45,19 @@ class Rejected(Exception):
     """Stop at the checked return to 0x022B7C8C."""
 
 
-def prepare(segments, profile, rows, left, top):
-    # Reuse the stock-address slot probe only for its geometry fields.
-    # There is no implied link between the separate diagnostic and movie paths.
-    first = (0, 16, 28, 3968) if rows == HEIGHT else (0, 0, 16, 3968)
-    slot = slot_case(segments, profile, 0xA1, first + (0, OUTER - rows, rows, 3968))
-    e = slot["event"]
-    assert slot["setter_results"] == ["0x0", "0x0"]
-    assert (e["pitch"], e["span"]) == (PITCH, rows * PITCH)
+def prepare(segments, profile, rows, left, top, *, event=None):
+    if event is None:
+        # Reuse the stock-address slot probe only for its geometry fields.
+        # There is no implied link between the separate diagnostic and movie paths.
+        first = (0, 16, 28, 3968) if rows == HEIGHT else (0, 0, 16, 3968)
+        slot = slot_case(segments, profile, 0xA1, first + (0, OUTER - rows, rows, 3968))
+        e = slot["event"]
+        assert slot["setter_results"] == ["0x0", "0x0"]
+        pitch = PITCH
+    else:
+        e = event
+        pitch = e["pitch"]
+    assert (e["pitch"], e["span"]) == (pitch, rows * pitch)
     assert e["split"][:2] == (1456, 1456)
     cpu = slot_cpu(segments)
     table = 0x0275BCD8
@@ -66,7 +71,7 @@ def prepare(segments, profile, rows, left, top):
         WIDTH,
         HEIGHT,
     )
-    plan = allocation(rows, REQUEST)
+    plan = allocation(rows, REQUEST, pitch=pitch)
     geometry = cpu.mem_read(G4, 0x120)
 
     def stage(i, w, h, x, y):
@@ -80,7 +85,8 @@ def prepare(segments, profile, rows, left, top):
     for i in (1, 2, 4):
         stage(i, RAW_WIDTH, HEIGHT, VIEW_X - RAW_X, 0)
     stage(3, 3968, rows, VIEW_X, rows - HEIGHT)
-    stage(5, 3968, plan["scratch_row"], VIEW_X, rows - HEIGHT)
+    # Stage 5 covers storage columns, including padding beyond the frame.
+    stage(5, pitch // 2, plan["scratch_row"], VIEW_X, rows - HEIGHT)
     struct.pack_into("<I", geometry, 0x78, left)
     struct.pack_into("<I", geometry, 0x80, top)
     pair = [
@@ -102,8 +108,8 @@ def prepare(segments, profile, rows, left, top):
         assert struct.unpack_from("<2Q4I", desc, 8) == (
             addr + plan["source_offset"],
             addr,
-            HEIGHT * PITCH,
-            PITCH,
+            HEIGHT * pitch,
+            pitch,
             RAW_WIDTH * 2,
             HEIGHT,
         )
@@ -111,7 +117,8 @@ def prepare(segments, profile, rows, left, top):
 
 
 class OuterCard(Card):
-    def __init__(self, segments, profile, sample, plan, split):
+    def __init__(self, segments, profile, sample, plan, split, *, pitch=PITCH):
+        self.pitch = pitch
         super().__init__(
             segments,
             profile,
@@ -122,7 +129,7 @@ class OuterCard(Card):
             slot_bytes=plan["capacity"],
         )
         self.plan = plan
-        self.rows = plan["image_bytes"] // PITCH
+        self.rows = plan["image_bytes"] // self.pitch
         self.refill = None
         self.cpu.hook_add(
             unicorn.UC_HOOK_CODE, self.check, begin=0x021E9EE4, end=0x021E9EE4
@@ -143,7 +150,9 @@ class OuterCard(Card):
     def changed(self):
         raw = self.cpu.mem_read(self.base, self.plan["image_bytes"])
         assert sha256(raw).digest() == self.expected
-        return compare_view(raw, self.number, self.plan["source_offset"], self.window)
+        return compare_view(
+            raw, self.number, self.plan["source_offset"], self.window, pitch=self.pitch
+        )
 
     def start_write(self, cpu, op, addr, size, value, data):
         n = len(self.starts)
@@ -161,7 +170,7 @@ class OuterCard(Card):
         ]
         assert ptrs[:4] == self.pointers
         start = SLOTS[0]
-        scratch = start + self.plan["scratch_row"] * PITCH
+        scratch = start + self.plan["scratch_row"] * self.pitch
 
         def inspect():
             return (
@@ -170,7 +179,7 @@ class OuterCard(Card):
             )
 
         before = inspect()
-        self.cpu.mem_write(start, tagged(3, self.rows))
+        self.cpu.mem_write(start, tagged(3, self.rows, pitch=self.pitch))
         assert before == inspect()
         assert (
             compare_view(
@@ -178,12 +187,13 @@ class OuterCard(Card):
                 3,
                 self.plan["source_offset"],
                 WINDOW,
+                pitch=self.pitch,
             )
             == []
         )
         self.refill = dict(
             start=hex(start),
-            end_exclusive=hex(start + self.rows * PITCH),
+            end_exclusive=hex(start + self.rows * self.pitch),
             first_workspace_intact=True,
             unchanged_samples=len(ptrs),
         )
@@ -216,7 +226,7 @@ class OuterCard(Card):
         )
         self.pointers = []
         self.checks.clear()
-        raw = tagged(self.number, self.rows)
+        raw = tagged(self.number, self.rows, pitch=self.pitch)
         self.expected = sha256(raw).digest()
         self.cpu.mem_write(self.base, raw)
         self.metadata()
@@ -233,12 +243,12 @@ class OuterCard(Card):
             )
         assert self.width_test == (ALIGNED_WIDTH + left - 3, 8, 0)
         assert self.before == self.late == [] and self.rejection is None
-        assert self.source == rec - (left - 3) * 2 - top * PITCH
+        assert self.source == rec - (left - 3) * 2 - top * self.pitch
         assert self.fired == 1 and self.returned and frame["returned"] == index
         assert self.get(CTX + 0x5760, "I") == (JOB,)
         assert self.preparation == ["0x22abb88" if index else "0x22b41d0"]
         assert (self.request is None) == bool(index)
-        scratch = self.plan["scratch_row"] * PITCH
+        scratch = self.plan["scratch_row"] * self.pitch
         origin = self.base + scratch
         assert self.locators == [origin, origin] and self.writes
         assert (
@@ -263,10 +273,13 @@ class OuterCard(Card):
         scale = frame["devices"][2]
         for s in self.starts:
             assert s["x"] == left - 3 and int(s["source"], 16) == self.source
-            assert (s["width"], s["pitch"]) == (ALIGNED_WIDTH, PITCH)
+            assert (s["width"], s["pitch"]) == (ALIGNED_WIDTH, self.pitch)
             assert s["dst"] == scale["src"]["address"]
-            effective.append(self.source - self.base + 2 * s["x"] + PITCH * s["y"])
-        assert effective == [rec - self.base, rec - self.base + PITCH * expected[0]]
+            effective.append(self.source - self.base + 2 * s["x"] + self.pitch * s["y"])
+        assert effective == [
+            rec - self.base,
+            rec - self.base + self.pitch * expected[0],
+        ]
         assert self.checks == [(3885, 3888), (2912, 2912)]
         assert scale["src_window"] == list(WINDOW)
         spans = (
@@ -275,6 +288,7 @@ class OuterCard(Card):
                 self.source - self.base + 2 * (left - 3),
                 [(s["y"], s["height"]) for s in self.starts],
                 WINDOW,
+                pitch=self.pitch,
             )
             if self.split
             else []

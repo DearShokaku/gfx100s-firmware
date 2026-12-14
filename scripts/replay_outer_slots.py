@@ -21,7 +21,7 @@ from replay_sensor_windows import CFG, RAM, MODE, CCD, PREC
 from replay_slot_geometry import DESCRIPTOR, GEOMETRY, MODE_ROWS
 
 
-def case(segments, profile, mode, rectangles=None, geometry=None):
+def setup(segments, profile, mode):
     u = unicorn.Uc(unicorn.UC_ARCH_ARM, unicorn.UC_MODE_ARM)
     u.ctl_set_cpu_model(arm.UC_CPU_ARM_CORTEX_A15)
     for base, size in (
@@ -50,6 +50,7 @@ def case(segments, profile, mode, rectangles=None, geometry=None):
     def run(start, end=RAM, **regs):
         for k, v in {"SP": RAM + 0x4F000, "LR": RAM, **regs}.items():
             u.reg_write(getattr(arm, "UC_ARM_REG_" + k), v)
+        u.ctl_flush_tb()
         try:
             u.emu_start(start, end, count=500000)
         except unicorn.UcError as exc:
@@ -73,6 +74,11 @@ def case(segments, profile, mode, rectangles=None, geometry=None):
     put(0x02D91F80, "B", 3)
     put(0x0354CB08, "B", 1)
     put(MODE + 0x60, "II", 12, 8)
+    return u, put, get, read, run
+
+
+def case(segments, profile, mode, rectangles=None, geometry=None, *, consume=None):
+    u, put, get, read, run = setup(segments, profile, mode)
     bank = RAM + 0x1000
     run(0x0232CF20, R0=bank - 0x10)
     run(0x024D0564, R0=bank, R1=mode)
@@ -196,6 +202,11 @@ def case(segments, profile, mode, rectangles=None, geometry=None):
     assert lookups[-2:] == ["0x24d8704", "0x24d39e4"]
     assert values[CCD + 0x20] == values[PREC + 0x18]
     assert values[CCD + 0x30] == values[PREC + 0x24]
+    if consume is not None:
+        # Continue in the same ARM context before 0x0235F2D8 consumes the job.
+        return consume(
+            u, arg, (ptr, nrows, cols, step), (secondary, scap), (pitch, span)
+        )
     return dict(
         mode=hex(mode),
         row=idx,
