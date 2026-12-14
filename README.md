@@ -78,4 +78,4 @@ python scripts/package.py
 
 源码包含 RA／FC 界面与成像接点、原厂眼搜索优化 C 代码、SD 加载和打包工具。来源与许可见 [UPSTREAM.md](UPSTREAM.md)、[资源来源](assets/README.md)及 [LICENSE](LICENSE)；版本变化见 [CHANGELOG.md](CHANGELOG.md)。
 
-要从自己的原厂 DAT 核对 4K 采集缓冲和 4:3 取景模式，见[视频读出与采集缓冲](docs/视频读出与采集缓冲.md)。
+要从自己的原厂 DAT 核对 4K 采集缓冲和 4:3 取景模式，见[视频读出与采集缓冲](docs/视频读出与采集缓冲.md)。4K 帧率回落、传感器时序、裁切窗口和 4:3 缩放实验见[视频读出时序与帧率限制](docs/视频读出时序与帧率限制.md)。

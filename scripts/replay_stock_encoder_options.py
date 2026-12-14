@@ -31,7 +31,18 @@ def read_messages(run, address, writer):
     return packets
 
 
+FORMATS = {(8, 2): (3840, 2160), (8, 7): (4096, 2160), (7, 2): (1920, 1080), (7, 7): (2048, 1080)}
+FPS_Q16 = (1571553, 1572864, 1638400, 1964113, 3276800, 3928227)
+
+
 def session_options(segments, profile, codec, quality, gop_setting):
+    return recorder_options(segments, profile, codec, quality, gop_setting, size=8, aspect=2, rate=1)
+
+
+def recorder_options(segments, profile, codec, quality, gop_setting, *, size, aspect, rate):
+    """Supply an already selected normal-speed format to the recorder, independently of the menu."""
+    if (size, aspect) not in FORMATS or rate not in range(1, 7):
+        raise ValueError('Unknown normal-speed format or rate')
     run = SessionRun(segments, profile)
     run.cpu.mem_map(DRIVER, 0x10000)
     # Session/control, firmware MMIO sink, scratch buffer, ring memories and producer/consumer indices.
@@ -52,15 +63,15 @@ def session_options(segments, profile, codec, quality, gop_setting):
         run.simple[debug] = 0
         run.cpu.hook_add(unicorn.UC_HOOK_CODE, run.hook, begin=debug, end=debug)
 
-    run.put(CTX + 0x8D9, 'BB', 8, 2)  # UHD
-    run.put(CTX + 0x8E2, 'BB', 1, 1)  # normal-speed capture and playback
+    run.put(CTX + 0x8D9, 'BB', size, aspect)
+    run.put(CTX + 0x8E2, 'BB', rate, rate)  # normal-speed capture and playback
     run.put(CTX + 0xCDC, 'BB', quality, gop_setting)
     run.put(0x01B1DADC + 0x432, 'B', int(codec == 'H.265'))
     run.call(0x02331684, 0x023316A4, r4=CTX)
     run.call(0x0233D554, 0x0233D640, r0=CTX)
     row = run.read('r5')
     run.call(0x0233D554, r0=CTX)
-    assert run.get(SESSION + 0xA94, 'HH') == (3840, 2160)
+    assert run.get(SESSION + 0xA94, 'HH') == FORMATS[size, aspect]
     run.put(SESSION + 0xAF0, 'B', 0x1C)
     run.put(STACK, 'I', 3)
     run.call(0x02336DB8, r0=0, r1=SESSION, r2=0, r3=0)
@@ -84,9 +95,9 @@ def session_options(segments, profile, codec, quality, gop_setting):
     q16 = parameters[0]['data'][1]
     mode, bps = parameters[1]['data'][1:]
     expected_mode = 3 if quality == 3 and (codec == 'H.264' or not gop_setting) else 1
-    assert q16 == 0x17FAE1 and mode == expected_mode
+    assert q16 == FPS_Q16[rate - 1] and mode == expected_mode
     assert bps == [101711872, 203423744, 406847488][quality - 1]
-    assert options[1]['data'] == [16, 11 if gop_setting else 0]
+    assert options[1]['data'] == [16, (11, 11, 24, 14, 24, 14)[rate - 1] if gop_setting else 0]
     return dict(
         codec=codec,
         quality_field=quality,
