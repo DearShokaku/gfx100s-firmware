@@ -332,7 +332,7 @@ def trial(
         return body, region, release
 
     run(0x024D360C)
-    assert rotations in (1, 2) and (cycle or rotations == 1)
+    assert 1 <= rotations <= 63 // count and (cycle or rotations == 1)
     for sequence in range(count * rotations if cycle else 1):
         i = sequence % count
         assert state(i) == (3, 0, 0), (i, state(i))

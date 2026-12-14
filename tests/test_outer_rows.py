@@ -90,6 +90,6 @@ class OuterRows(unittest.TestCase):
         with self.assertRaises(ValueError):
             marked(1, OUTER)
         with self.assertRaises(ValueError):
-            marked(16, 0)
+            marked(64, 0)
         with self.assertRaises(ValueError):
             project(2956, 349216, HALVES, (0, 0, 3882, 2912))

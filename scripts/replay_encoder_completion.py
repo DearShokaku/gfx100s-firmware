@@ -119,7 +119,8 @@ class Completion(PacketRun):
             return
         super().hook(cpu, pc, size, data)
 
-    def register(self, index, serial=None):
+    def register(self, index, serial=None, *, address=None):
+        yc = YC[index] if address is None else address
         ctx = JOB[index]
         frame = self.frames[index]
         if index not in self.new_jobs:
@@ -132,7 +133,7 @@ class Completion(PacketRun):
         holder = bytes.fromhex(frame['encoder_pool_holder_hex'])
         self.cpu.mem_write(ctx + 0x128, descriptor)
         self.cpu.mem_write(ctx + 0x7900, holder)
-        assert self.get(ctx + 0x128 + 8, 'Q')[0] == self.get(ctx + 0x7910, 'Q')[0] == YC[index]
+        assert self.get(ctx + 0x128 + 8, 'Q')[0] == self.get(ctx + 0x7910, 'Q')[0] == yc
         assert self.get(ctx + 0x7A04, 'I')[0] == frame['returned']
         if serial is not None:
             self.put(ctx + 0x7A0C, 'I', serial)
@@ -144,11 +145,11 @@ class Completion(PacketRun):
         assert msg[0] == 0x12A4 and self.dispatch(msg) == []
         ep = RING + (self.submit_index % 4) * 0x90
         self.submit_index += 1
-        assert self.get(ep + 0x18, 'Q') == (YC[index],)
+        assert self.get(ep + 0x18, 'Q') == (yc,)
         assert self.get(ep + 0x20, 'I') == (CALLBACK[self.codec],)
         assert self.get(ep + 0x10, 'I') == (ctx,)
 
-    def start_vpu_jobs(self, *indexes):
+    def start_vpu_jobs(self, *indexes, addresses=YC):
         start = self.get(WRITE_IDX + 2, 'H')[0]
         self.call(0x01203754)
         for index in indexes:
@@ -156,9 +157,11 @@ class Completion(PacketRun):
             header, *record = [self.get(INPUT_SEND + ((start + k) % 0x3FC) * 4, 'I')[0] for k in range(19)]
             start = (start + 19) % 0x3FC
             assert header == 0x480BB9 and record[0] == record[2] == ctx
-            assert record[7] == VPU[index] and record[8] == record[9] == 0
+            if addresses == YC:
+                assert record[7] == VPU[index]
+            assert record[8] == record[9] == 0
             assert record[5] == (self.width << 16 | self.height) and record[6] & 0xFFFF == 0x121
-            assert record[13] == 4 * self.stride_units and self.translate(record[7]) == YC[index]
+            assert record[13] == 4 * self.stride_units and self.translate(record[7]) == addresses[index]
             self.submit_records[ctx] = record
         assert self.get(WRITE_IDX + 2, 'H') == (start,)
 

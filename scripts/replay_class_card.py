@@ -19,7 +19,7 @@ import struct
 import unicorn
 
 from class_layout import make_geometry, inspect_descriptor, coverage, ldf_control
-from outer_rows import tagged, compare_view, HEIGHT, OUTER, RAW_X
+from outer_rows import tagged, compare_view, HEIGHT, OUTER, RAW_X, marker_words, VIEW_X
 from ready_pool import layout, PREFIX, PITCH, WORK
 from replay_class_map import install_class3, watch_window, G3, G4, A1
 from replay_class_split import install_split3, ROW
@@ -140,6 +140,9 @@ class MovieCard(Card):
             raw, self.number, (OUTER - HEIGHT) * PITCH + 2 * RAW_X, WINDOW, pitch=PITCH
         )
 
+    def expected_yc(self):
+        return self.number
+
     def step(self, desc, meta, values, span_meta, slot, split):
         base, physical, source, scratch = inspect_descriptor(desc, self.plan, slot)
         assert slot == len(self.frames) % self.plan["count"]
@@ -190,7 +193,7 @@ class MovieCard(Card):
             1 if self.link else self.number
         )
         assert len(self.released) == int(self.link and self.number > 1)
-        assert yc["held"] == self.number and yc["total"] == 22
+        assert yc["held"] == self.expected_yc() and yc["total"] == 22
         assert len(self.receipts) == 1 and f["returned"] == slot
         assert self.before == self.late == []
         assert self.source == source and self.split is None
@@ -207,8 +210,8 @@ class MovieCard(Card):
         )
         last = coverage(self.starts, source)
         assert [s["height"] for s in self.starts] == split
-        tag = self.get(base + last - physical, "H")[0]
-        assert tag == (self.number << 12) | (OUTER - 1)
+        tag, tag2 = self.get(base + last - physical, "2H")
+        assert (tag, tag2) == marker_words(self.number, OUTER - 1, VIEW_X)
         scale = f["devices"][2]
         assert scale["src_window"] == list(WINDOW)
         assert all(s["dst"] == scale["src"]["address"] for s in self.starts)
@@ -268,6 +271,8 @@ class MovieCard(Card):
 class Bridge:
     """Consume the recorder event before the producer reclaims its slot."""
 
+    worker_type = MovieCard
+
     def __init__(self, segments, profile, plan, corrected, link):
         self.link = link
         self.segments, self.profile, self.plan, self.corrected = (
@@ -285,7 +290,7 @@ class Bridge:
         geom = make_geometry(
             cpu.mem_read(G4, 0x120), cpu.mem_read(ROW, 58), self.plan["scratch_row"]
         )
-        self.worker = MovieCard(
+        self.worker = self.worker_type(
             self.segments, self.profile, geom, self.plan, self.corrected, self.link
         )
         cpu.mem_write(G3, self.worker.geometry)

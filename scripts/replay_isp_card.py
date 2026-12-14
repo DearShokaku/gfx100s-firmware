@@ -300,10 +300,15 @@ class Card(Scaler):
         assert self.read("pc") in (RECV, end), hex(self.read("pc"))
 
     def audit(self, sample, index):
-        descriptor = sample[0]
-        self.number = index + 1
         slot = index if self.custom else 4 * index
-        self.source, self.base = struct.unpack_from("<QQ", descriptor, 8)
+        region = (SLOTS if self.custom else STOCK_SLOTS)[index]
+        return self.audit_slot(sample[0], index + 1, slot, region, region)
+
+    def audit_slot(self, descriptor, number, slot, cpu_base, physical):
+        self.number = number
+        self.source, device_base = struct.unpack_from("<QQ", descriptor, 8)
+        self.base = cpu_base
+        assert device_base == physical
         pitch, active, rows = struct.unpack_from("<3I", descriptor, 28)
         self.writes = self.fired = self.adjustments = 0
         self.low, self.high = self.base + self.capacity, 0
@@ -318,7 +323,7 @@ class Card(Scaler):
         )
         self.checks.clear()
         if self.custom:
-            assert self.source == self.base == SLOTS[index] and (
+            assert self.source == self.base == SLOTS[slot] and (
                 pitch,
                 active,
                 rows,
@@ -326,10 +331,7 @@ class Card(Scaler):
             write_tagged_frame(self.cpu, self.base, PITCH, self.number)
             assert self.changed() == []
         else:
-            assert (
-                self.base == STOCK_SLOTS[index]
-                and self.source - self.base == 66 * pitch + 128
-            )
+            assert self.source - physical == 66 * pitch + 128
         cold = self.get(CTX + 0x5760, "I") == (0,)
         meta = self.metadata()
         frame = self.frame(descriptor, slot)
@@ -369,14 +371,18 @@ class Card(Scaler):
         )
         assert frame["returned"] == slot
         origin = self.locators[0]
-        assert self.locators == [origin, origin]
         anchor = HEIGHT if self.move else 2340
+        assert self.locators == [origin, (physical + pitch * anchor) & 0xFFFFFFFF], (
+            self.locators,
+            hex(origin),
+            hex(physical),
+        )
         assert origin == self.base + pitch * anchor
         area = layout(
             origin - self.base,
             REQUEST,
             self.capacity,
-            self.source - self.base,
+            self.source - physical,
             rows,
             pitch,
         )

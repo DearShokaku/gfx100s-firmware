@@ -56,16 +56,20 @@ def project(rows, address_offset, starts, window, *, pitch=PITCH):
     return intervals
 
 
+def marker_words(frame, y, column):
+    """Use the spare high bits in both words, retaining the first 15 frame tags."""
+    if not 1 <= frame <= 63 or not 0 <= y < OUTER or not 0 <= column < 4096:
+        raise ValueError("Bad frame, line or column")
+    return ((frame & 15) << 12) | y, ((frame >> 4) << 12) | column
+
+
 def marked(frame, y, *, pitch=PITCH):
     """Preserve column labels and identify the frame and outer row at both edges."""
-    # High nibble identifies one of up to 15 nonzero frame tags.
-    if not 1 <= frame <= 15 or not 0 <= y < OUTER:
-        raise ValueError("Bad frame or line")
     if pitch not in (PITCH, 8192):
         raise ValueError("Invalid pitch")
     row = bytearray(RAMP) + bytearray([0xA5]) * (pitch - PITCH)
     for column in (0, VIEW_X, VIEW_X + WIDTH - 2, pitch // 2 - 2):
-        struct.pack_into("<2H", row, 2 * column, (frame << 12) | y, column)
+        struct.pack_into("<2H", row, 2 * column, *marker_words(frame, y, column))
     return row
 
 
