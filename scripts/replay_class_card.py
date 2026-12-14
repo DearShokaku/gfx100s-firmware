@@ -134,10 +134,14 @@ class MovieCard(Card):
             self.ptrs.append([self.get(r, "I")[0] for r in FIELDS])
 
     def changed(self):
-        raw = self.cpu.mem_read(self.base + PREFIX, OUTER * PITCH)
+        raw = self.cpu.mem_read(self.base + PREFIX, self.plan["rows"] * PITCH)
         assert sha256(raw).digest() == self.digest
         return compare_view(
-            raw, self.number, (OUTER - HEIGHT) * PITCH + 2 * RAW_X, WINDOW, pitch=PITCH
+            raw,
+            self.number,
+            (self.plan["rows"] - HEIGHT) * PITCH + 2 * RAW_X,
+            WINDOW,
+            pitch=PITCH,
         )
 
     def expected_yc(self):
@@ -175,7 +179,7 @@ class MovieCard(Card):
             self.cpu.mem_write(PREVIOUS, bytes(self.cpu.mem_read(CTX, 0xC960)))
             self.put(CTX + 0xC954, "I", PREVIOUS)
         self.checks.clear()
-        raw = tagged(self.number, OUTER, pitch=PITCH)
+        raw = tagged(self.number, self.plan["rows"], pitch=PITCH)
         self.digest = sha256(raw).digest()
         self.cpu.mem_write(base + PREFIX, raw)
         self.cpu.mem_write(CTX + 0x81C, span_meta)

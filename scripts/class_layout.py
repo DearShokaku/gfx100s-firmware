@@ -6,8 +6,8 @@ from ready_pool import PITCH, PREFIX, WORK
 from outer_rows import HEIGHT, WIDTH, RAW_WIDTH, RAW_X, OUTER, VIEW_X
 
 
-def make_geometry(template, row, scratch_row):
-    """Project the static middle/work rectangles onto the full outer allocation."""
+def make_geometry(template, row, scratch_row, *, stored_rows=OUTER):
+    """Project the static middle/work rectangles onto the rows stored in the slot."""
     if len(template) != 0x120 or struct.unpack_from("<I", template)[0] != 4:
         raise ValueError("Expected the 2.13 class-4 template")
     w, h = struct.unpack_from("<2H", row)
@@ -25,7 +25,9 @@ def make_geometry(template, row, scratch_row):
         HEIGHT,
     ):
         raise ValueError("Unexpected row 30")
-    if scratch_row * PITCH < PREFIX + OUTER * PITCH + 2 * x:
+    if stored_rows not in (HEIGHT, OUTER):
+        raise ValueError("Unknown stored rectangle")
+    if scratch_row * PITCH < PREFIX + stored_rows * PITCH + 2 * x:
         raise ValueError("Workspace intersects the descriptor")
     geom = bytearray(template)
     struct.pack_into("<I", geom, 0, 3)
@@ -46,8 +48,9 @@ def make_geometry(template, row, scratch_row):
     stage(0, w0, h0, 0, 0)
     for k in (1, 2, 4):
         stage(k, rw, rh, x0 - x, y0 - y)
-    stage(3, w, h, x0, y0)
-    stage(5, PITCH // 2, scratch_row, x0, y0)
+    # Translate the outer y coordinate to the first row actually stored.
+    stage(3, w, stored_rows, x0, stored_rows - h0)
+    stage(5, PITCH // 2, scratch_row, x0, stored_rows - h0)
     return bytes(geom)
 
 
@@ -70,7 +73,13 @@ def inspect_descriptor(desc, plan, slot):
         0x20001,
     ):
         raise ValueError("Unexpected RAW extent")
-    if src != base + PREFIX + (OUTER - HEIGHT) * pitch + RAW_X * 2:
+    if (
+        plan["rows"] not in (HEIGHT, OUTER)
+        or plan["prefix"] != PREFIX
+        or plan["pitch"] != pitch
+    ):
+        raise ValueError("Unexpected stored layout")
+    if src != base + PREFIX + (plan["rows"] - HEIGHT) * pitch + RAW_X * 2:
         raise ValueError("Unexpected source origin")
     scratch = plan["scratch_row"] * pitch
     if not (src + span <= base + scratch and scratch + WORK <= capacity):

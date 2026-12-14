@@ -203,6 +203,9 @@ class Mailbox:
             emitted=[hex(p[0]) for p in self.posts[before:]],
         )
 
+    def forward(self, packet):
+        return self.rx.accept(packet, limit=self.m.count)
+
     def take(self, cut=None, second=4):
         m = self.m
         u = m.cpu
@@ -247,7 +250,7 @@ class Mailbox:
                 assert packet[1:3] == (TASK, 0x4A) and len(packet[3]) == 2
                 detail["side_14b4"] = packet[3].hex()
             if packet[0] == 0x14DE:
-                event = self.rx.accept(packet, limit=m.count)
+                event = self.forward(packet)
                 self.recorder.append(event)
                 detail["forwarded"] = event
         self.mark("consume", **detail)
